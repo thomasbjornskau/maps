@@ -1,9 +1,12 @@
 // Grensesnittet: velg kommune, se plakaten, last den ned.
 import { byggPlakat } from "./poster.js";
-import { tall } from "./charts.js";
+import { tall, PALETTER, STANDARDPALETT } from "./charts.js";
+import { lastNedPdf } from "./pdf.js";
 
 const $ = s => document.querySelector(s);
 let indeks = [], valgt = null, data = null, tegner = 0;
+let palettNavn = localStorage.getItem("kp-palett") in PALETTER
+  ? localStorage.getItem("kp-palett") : STANDARDPALETT;
 
 async function hent(url) {
   const r = await fetch(url);
@@ -30,8 +33,28 @@ function valg() {
   return {
     delomrader: $("#swDel").checked,
     naboer: $("#swNab").checked,
+    sjo: $("#swSjo").checked,
     sigma: +$("#sigma").value,
+    palett: palettNavn,
   };
+}
+
+/** Fargevelgeren: skalaen vises som den er, ikke som et navn i en liste. */
+function byggPaletter() {
+  $("#paletter").innerHTML = Object.entries(PALETTER).map(([id, p]) => `
+    <button class="palett${id === palettNavn ? " paa" : ""}" data-palett="${id}"
+            role="radio" aria-checked="${id === palettNavn}" title="${p.kilde}">
+      <span class="trinn">${p.skala.map(c => `<i style="background:${c}"></i>`).join("")}</span>
+      <span class="palettnavn">${p.navn}</span>
+    </button>`).join("");
+  for (const b of document.querySelectorAll(".palett")) {
+    b.addEventListener("click", () => {
+      palettNavn = b.dataset.palett;
+      localStorage.setItem("kp-palett", palettNavn);
+      byggPaletter();
+      tegn();
+    });
+  }
 }
 
 function tegn() {
@@ -51,6 +74,7 @@ function tegn() {
     boks.removeAttribute("aria-busy");
     boks.dataset.ms = Math.round(performance.now() - t0);
     $("#lastSvg").disabled = false;
+    $("#lastPdf").disabled = false;
   });
 }
 
@@ -80,6 +104,7 @@ async function velgKommune(knr) {
   valgt = knr;
   $("#plakat").innerHTML = `<p class="laster">Henter ${knr} …</p>`;
   $("#lastSvg").disabled = true;
+  $("#lastPdf").disabled = true;
   try {
     data = await hent(`data/kommune/${knr}.json`);
   } catch (e) {
@@ -91,16 +116,42 @@ async function velgKommune(knr) {
   tegn();
 }
 
-function lastNed() {
+function filnavn(ext) {
+  const navn = data.navn.replace(/[^\wÆØÅæøå -]/g, "").replace(/\s+/g, "-");
+  return `kommuneplakat-${data.knr}-${navn}.${ext}`;
+}
+
+function lastNedSvg() {
   if (!data) return;
   const { svg } = byggPlakat(data, valg());
-  const navn = data.navn.replace(/[^\wÆØÅæøå -]/g, "").replace(/\s+/g, "-");
   const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `kommuneplakat-${data.knr}-${navn}.svg`;
+  a.download = filnavn("svg");
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+const PDF_TEKST = {
+  laster: "Henter PDF-verktøy og skrifter …",
+  tegner: "Tegner PDF-en …",
+  lagrer: "Lagrer …",
+  ferdig: "",
+};
+
+async function lastNedPdfKnapp() {
+  if (!data) return;
+  const knapp = $("#lastPdf"), status = $("#lastStatus");
+  knapp.disabled = true;
+  const { svg } = byggPlakat(data, valg());
+  try {
+    await lastNedPdf(svg, filnavn("pdf"), s => { status.textContent = PDF_TEKST[s] ?? ""; });
+  } catch (e) {
+    console.error(e);
+    status.textContent = "Klarte ikke å lage PDF. Last ned SVG-en i stedet.";
+  } finally {
+    knapp.disabled = false;
+  }
 }
 
 (async function start() {
@@ -124,10 +175,12 @@ function lastNed() {
     if (e.key === "Enter") { e.preventDefault(); velgKommune($("#kommune").value); }
   });
   $("#kommune").addEventListener("change", e => velgKommune(e.target.value));
-  for (const id of ["#swDel", "#swNab"]) $(id).addEventListener("change", tegn);
+  byggPaletter();
+  for (const id of ["#swDel", "#swNab", "#swSjo"]) $(id).addEventListener("change", tegn);
   $("#sigma").addEventListener("input", e => { $("#sigmaUt").textContent = `${e.target.value} m`; });
   $("#sigma").addEventListener("change", tegn);
-  $("#lastSvg").addEventListener("click", lastNed);
+  $("#lastSvg").addEventListener("click", lastNedSvg);
+  $("#lastPdf").addEventListener("click", lastNedPdfKnapp);
 
   velgKommune(valgt);
 })();

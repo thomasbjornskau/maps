@@ -66,3 +66,20 @@ input[type=range]{width:100%;accent-color:var(--gronn)}
   .velg input,.velg select{min-width:150px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Fargevelger: skalaen vises som den er, ikke som et navn i en liste. */
+.paletter { display: grid; gap: 8px; }
+.palett {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 9px; border: 1px solid var(--strek, #d9dfe0); border-radius: 6px;
+  background: #fff; cursor: pointer; font: inherit; text-align: left; width: 100%;
+}
+.palett:hover { border-color: #a9b5b7; }
+.palett.paa { border-color: #274246; box-shadow: inset 0 0 0 1px #274246; }
+.palett .trinn { display: flex; flex: 0 0 auto; }
+.palett .trinn i { width: 15px; height: 15px; display: block; }
+.palett .trinn i:first-child { border-radius: 3px 0 0 3px; }
+.palett .trinn i:last-child { border-radius: 0 3px 3px 0; }
+.palettnavn { font-size: 14px; color: #274246; }
+.knapp-sek { background: #fff; color: #274246; border: 1px solid #a9b5b7; margin-top: 8px; }
+.knapp-sek:hover:not(:disabled) { background: #f3f5f5; }

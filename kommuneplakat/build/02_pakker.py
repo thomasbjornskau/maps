@@ -14,6 +14,10 @@ import numpy as np
 import shapely
 from pyproj import Transformer
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from felles import utsnitt, dropp_sma
+
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "build" / "input"
 WORK = ROOT / "build" / "work"
@@ -28,6 +32,8 @@ MAKS_ALDER = 100       # siste gruppe er «100+»
 MIN_DO_AREAL = 0.02    # andel av kommunens areal: nok alene for et tynt befolket delområde
 MIN_DO_BOSATTE = 150   # bosatte: nok alene for et lite, men folkerikt delområde
 MAKS_DELOMRADER = 15   # flest navn en plakat bærer
+OMRISS_MIN_MM = 0.45   # minste øy i kommuneomrisset, målt på papiret
+DO_MIN_MM = 0.8        # minste delområdeflate, målt på papiret
 
 
 def les_rutenett(path):
@@ -50,6 +56,18 @@ def les_rutenett(path):
 
 
 def les_folketall(path):
+    """Folketall per år, med 0 lest som manglende tall.
+
+    SSBs aggregering «Kommuner 2024, sammenslåtte tidsserier» bakdaterer ikke
+    kommuner som er satt sammen av DELER av en oppdelt kommune — en sum krever
+    hele kommuner. 17 av 357 får derfor 0 for årene før sammenslåingen: Narvik
+    og Hamarøy fra 2020 (Tysfjord ble delt), Heim, Hitra og Orkland fra 2020
+    (Snillfjord ble delt i tre), og tilsvarende ved reformene i 1964 og 1977.
+
+    Ingen norsk kommune har hatt null bosatte. Nullen er altså et hull, ikke en
+    verdi, og må leses som et hull — ellers tegner plakaten en kurve langs
+    bunnen i sytti år og påstår noe som ikke er sant.
+    """
     serier, aar = {}, None
     with open(path, encoding="utf-8-sig", newline="") as fh:
         rd = csv.reader(fh)
@@ -62,7 +80,8 @@ def les_folketall(path):
             vals = []
             for v in row[1:]:
                 v = v.strip()
-                vals.append(int(v) if v and v not in ("..", ".", ":", "-") else None)
+                tomt = not v or v in ("..", ".", ":", "-") or v == "0"
+                vals.append(None if tomt else int(v))
             serier[m.group(1)] = vals
     return aar, serier
 
@@ -89,15 +108,60 @@ def les_pyramide(path):
     return data
 
 
+BRUDD_OPP = 1.25       # årlig vekst over dette er ikke vekst
+BRUDD_NED = 0.80       # tilsvarende nedgang
+
+
+def les_endringsaar(path):
+    """År da dagens kommuner ble berørt av en grenseendring, fra SSBs Klass 131.
+
+    Kodene bytter over tid — Tromsø var 1902 i 1964 og er 5501 i dag — så
+    kjeden følges bakover: hver endring peker en gammel kode på en nyere, og
+    til slutt på en kode som finnes i dag. Da kan et hopp i folketallsserien
+    sjekkes mot registeret i stedet for å gjettes ut fra kurven.
+    """
+    c = sorted(json.load(open(path, encoding="utf-8"))["codeChanges"],
+               key=lambda x: x["changeOccurred"], reverse=True)
+    spor, aar = {}, defaultdict(set)
+    for x in c:
+        ny, gml = x["newCode"], x["oldCode"]
+        i_dag = spor.get(ny, ny)
+        spor[gml] = i_dag
+        aar[int(x["changeOccurred"][:4])].add(i_dag)
+    return aar
+
+
+def finn_brudd(aar, verdier, endringsaar, knr):
+    """Årstall der serien hopper OG Klass bekrefter en grenseendring.
+
+    Et hopp alene er ikke bevis, og et registrert vedtak alene er ikke et
+    brudd i tallene. Bare der begge peker samme vei settes merket, slik at
+    plakaten kan si hva som skjedde uten å gjette.
+    """
+    ut = []
+    for i in range(1, len(verdier)):
+        a, b = verdier[i - 1], verdier[i]
+        if not a or b is None:
+            continue
+        r = b / a
+        if (r > BRUDD_OPP or r < BRUDD_NED) and knr in endringsaar.get(aar[i], ()):
+            ut.append(aar[i])
+    return ut
+
+
 def forenkle(geo, tol):
     g = shapely.make_valid(geo.simplify(tol, preserve_topology=True))
     return g if not g.is_empty else geo
 
 
-def ringer(geo, x0, y0, nd=1):
-    """Polygoner som lister av [x, y] relativt til (x0, y0), i meter."""
+def ringer(geo, x0, y0, nd=0):
+    """Polygoner som lister av [x, y] relativt til (x0, y0), i meter.
+
+    Hele meter holder: på en 500 mm bred plakat over en kommune på 40 km er
+    én meter 0,0125 mm. Desimalen kostet rundt en femdel av datamengden.
+    """
     ut = []
-    for poly in shapely.get_parts(shapely.geometry.shape(geo)) if geo.geom_type == "MultiPolygon" else [geo]:
+    for poly in shapely.get_parts(geo) if geo.geom_type == "MultiPolygon" else [geo]:
         if poly.geom_type != "Polygon" or poly.is_empty:
             continue
         for ring in [poly.exterior, *poly.interiors]:
@@ -105,6 +169,21 @@ def ringer(geo, x0, y0, nd=1):
             if len(c) < 4:
                 continue
             ut.append([[round(float(a - x0), nd), round(float(b - y0), nd)] for a, b in c])
+    return ut
+
+
+def linjer(geo, x0, y0, nd=0):
+    """Linjer som lister av [x, y] relativt til (x0, y0), i meter."""
+    if geo is None or geo.is_empty:
+        return []
+    ut = []
+    for part in shapely.get_parts(geo) if geo.geom_type.startswith("Multi") or geo.geom_type == "GeometryCollection" else [geo]:
+        if part.geom_type == "LineString":
+            c = np.asarray(part.coords)
+            if len(c) >= 2:
+                ut.append([[round(float(a - x0), nd), round(float(b - y0), nd)] for a, b in c])
+        elif part.geom_type in ("MultiLineString", "GeometryCollection"):
+            ut += linjer(part, x0, y0, nd)
     return ut
 
 
@@ -123,6 +202,7 @@ def grader(lon, lat):
 def main():
     geo = pickle.load(open(WORK / "geo.pkl", "rb"))
     land, naboer, delomr, fylkesnavn = geo["land"], geo["naboer"], geo["delomrader"], geo["fylkesnavn"]
+    nabogrenser, sjoflater = geo.get("nabogrenser", {}), geo.get("sjo", {})
 
     navn = {}
     import json as _json
@@ -146,6 +226,8 @@ def main():
     print(f"    folketall {aar[0]}–{aar[-1]} for {len(folketall)} kommuner")
     pyr = les_pyramide(RAW / "pyramide2026.csv")
     print(f"    pyramide for {len(pyr)} regioner")
+    endringsaar = les_endringsaar(RAW / "klass_endringer.json")
+    print(f"    Klass 131: grenseendringer i {len(endringsaar)} år")
 
     to_ll = Transformer.from_crs(25833, 4326, always_xy=True)
     skrevet, mangler = 0, defaultdict(list)
@@ -153,8 +235,10 @@ def main():
     for knr in sorted(land):
         geom = land[knr]
         minx, miny, maxx, maxy = geom.bounds
-        span = max(maxx - minx, maxy - miny)
-        tol = min(60.0, max(4.0, span / 2500))
+        # Forenklingen måles på papiret, ikke i meter: en tredels millimeter er
+        # like usynlig på Oslo som på Kautokeino, men svært ulikt i meter.
+        _, s_mm = utsnitt(geom)
+        tol = 0.3 / s_mm
 
         # Senterpunkt: inne i den største landflaten
         parts = [p for p in shapely.get_parts(geom) if p.geom_type == "Polygon"]
@@ -205,7 +289,7 @@ def main():
                     "x": round(rp.x - x0, 1), "y": round(rp.y - y0, 1),
                     "areal": round(g.area / 1e6, 2),
                     "bosatte": pop,
-                    "ring": ringer(forenkle(g, tol * 1.5), x0, y0),
+                    "ring": ringer(dropp_sma(forenkle(g, tol * 1.5), s_mm, DO_MIN_MM), x0, y0),
                 })
             dos.sort(key=lambda d: -d["bosatte"])
 
@@ -235,12 +319,15 @@ def main():
             "bbox": [0, 0, round(maxx - x0, 1), round(maxy - y0, 1)],
             "areal": round(geom.area / 1e6, 1),
             "bosatteIRuter": bosatte_rute,
-            "omriss": ringer(forenkle(geom, tol), x0, y0),
+            "omriss": ringer(dropp_sma(forenkle(geom, tol), s_mm, OMRISS_MIN_MM), x0, y0),
+            "sjo": ringer(sjoflater.get(knr), x0, y0) if sjoflater.get(knr) is not None else [],
+            "nabogrenser": linjer(nabogrenser.get(knr), x0, y0),
             "delomrader": dos,
             "naboer": nb,
             "rutenett": ruter,
             "rutestorrelse": GRID,
-            "folketall": {"aar": aar, "verdier": folketall.get(knr)},
+            "folketall": {"aar": aar, "verdier": folketall.get(knr),
+                          "brudd": finn_brudd(aar, folketall.get(knr) or [], endringsaar, knr)},
             "pyramide": {"steg": ALDERSTEG, "maks": MAKS_ALDER, **(pyr.get(knr) or {"m": [], "k": []})},
         }
         with open(OUT / f"{knr}.json", "w", encoding="utf-8") as fh:
@@ -254,6 +341,8 @@ def main():
     with open(OUT.parent / "kommuner.json", "w", encoding="utf-8") as fh:
         json.dump({"oppdatert": aar[-1], "kommuner": index}, fh, ensure_ascii=False, separators=(",", ":"))
 
+    nb = sum(1 for k in land if finn_brudd(aar, folketall.get(k) or [], endringsaar, k))
+    print(f"    {nb} kommuner har brudd i folketallsserien som Klass bekrefter")
     sizes = sorted((OUT / f"{k}.json").stat().st_size for k in land)
     print(f"skrev {skrevet} pakker — median {sizes[len(sizes)//2]/1024:.0f} KB, "
           f"største {sizes[-1]/1024:.0f} KB, i alt {sum(sizes)/1e6:.1f} MB")
