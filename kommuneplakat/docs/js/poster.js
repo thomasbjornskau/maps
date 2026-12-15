@@ -21,7 +21,7 @@
 
 import { tetthetsflate, forenkleRing, TERSKLER } from "./density.js";
 import {
-  pyramide, folketall, delomrader, tetthetsforklaring,
+  pyramide, folketall, omradegraf, tetthetsforklaring,
   F, T, HODE_H, tall, palett, STANDARDPALETT, forklaringBredde,
 } from "./charts.js";
 import { logo, LOGO_BREDDE, LOGO_HOYDE } from "./logo.js";
@@ -35,6 +35,27 @@ const BAND_H = 132;   // grafbåndet nederst
 const KOL_B = 170;    // grafkolonnen til høyre
 const NAVNEPLASS = 26;  // rom til nabonavn rundt kommunen
 const r1 = v => Math.round(v * 10) / 10;
+
+// Lagmarkører. De er SVG-kommentarer, så de endrer ingenting i tegningen, men
+// lar animasjonen hente ut ett lag om gangen uten at tegnekoden finnes to
+// steder. byggPlakat fjerner dem i den vanlige utgaven.
+const LAG = navn => `<!--LAG:${navn}-->`;
+const LAG_RE = /<!--LAG:([\w-]+)-->/g;
+
+function splittLag(svg) {
+  const hode = svg.slice(0, svg.search(LAG_RE));
+  const lag = [];
+  let m, forrige = null, fra = 0;
+  LAG_RE.lastIndex = 0;
+  while ((m = LAG_RE.exec(svg))) {
+    if (forrige) lag.push({ navn: forrige, svg: svg.slice(fra, m.index) });
+    forrige = m[1];
+    fra = m.index + m[0].length;
+  }
+  if (forrige) lag.push({ navn: forrige, svg: svg.slice(fra, svg.lastIndexOf("</svg>")) });
+  return { hode, lag };
+}
+
 const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 const SKRIFT = "'Open Sans','Segoe UI',system-ui,-apple-system,sans-serif";
 
@@ -189,7 +210,7 @@ function velgLayout(bw, bh) {
  * til aldersgruppene.
  */
 function grafbokser(layout, harDel) {
-  const navn = harDel ? ["folketall", "pyramide", "delomrader"] : ["folketall", "pyramide"];
+  const navn = harDel ? ["folketall", "pyramide", "omrader"] : ["folketall", "pyramide"];
   const bunn = ARK.h - ARK.marg - FOT;
   const bokser = {};
   if (layout === "bunn") {
@@ -215,7 +236,7 @@ function grafbokser(layout, harDel) {
 }
 
 export function byggPlakat(d, valg = {}) {
-  const visDelomrader = valg.delomrader ?? true;
+  const visOmrader = valg.omrader ?? true;
   const visNaboer = valg.naboer ?? true;
   const visSjo = valg.sjo ?? true;
   const P = palett(valg.palett ?? STANDARDPALETT);
@@ -234,7 +255,13 @@ export function byggPlakat(d, valg = {}) {
   const visFylke = d.fylke && d.fylke !== d.navn;      // Oslo er sitt eget fylke
   const tittelB = Math.max(bredde(d.navn, navnStr, BRED.fet),
     bredde(tall(folke), folkeStr, BRED.fet), 92) + 4;
-  const tittelH = navnStr * 0.78 + (visFylke ? 16 : 4) + folkeStr + 9 + 12.5 + 10.5;
+  // Tittelblokka har fast høyde, uavhengig av hvor langt navnet er og om
+  // kommunen har en fylkeslinje. «Oslo» og «Unjárga - Nesseby» settes i ulik
+  // størrelse, men alle navn deler grunnlinje, og folketallet står på samme
+  // høyde på alle 357. En serie skal flukte når plakatene henger ved siden av
+  // hverandre — og uten dette hoppet tallet i animasjonens overganger.
+  const NAVN_SLOT = 42 * 0.78;
+  const tittelH = NAVN_SLOT + 16 + folkeStr + 9 + 12.5 + 10.5;
 
   // --- Oppsett og målestokk
   const [, , bw, bh] = d.bbox;
@@ -257,7 +284,7 @@ export function byggPlakat(d, valg = {}) {
 
   // --- Grafene og tegnforklaringen
   const bel = belegning(d.omriss, bandSti.slice(-2).map(b => b.ringer), pt);
-  const harDel = visDelomrader && (d.delomrader || []).filter(x => x.bosatte > 0).length >= 3;
+  const harDel = visOmrader && (d.omrader || []).filter(x => x.bosatte > 0).length >= 3;
   const bokser = grafbokser(layout, harDel);
   // Tegnforklaringen hører til kartet og står rett under tittelen, likt på
   // alle 357, i stedet for å flyte dit det tilfeldigvis er ledig.
@@ -284,6 +311,7 @@ export function byggPlakat(d, valg = {}) {
   ut += `<clipPath id="${id}a"><rect x="${kartKlipp.x}" y="${kartKlipp.y}" ` +
     `width="${r1(kartKlipp.w)}" height="${r1(kartKlipp.h)}"/></clipPath></defs>`;
   ut += `<rect width="${ARK.b}" height="${ARK.h}" fill="#ffffff"/>`;
+  ut += LAG("sjo");
 
   // Sjø under alt annet. Regnet som Kartverkets kommuneflater minus det
   // kystklippede landet, så Sverige, Finland og Russland forblir hvitt.
@@ -293,6 +321,7 @@ export function byggPlakat(d, valg = {}) {
     ut += `</g>`;
   }
 
+  ut += LAG("nabogrenser");
   // Grensene mellom nabokommunene: korte streker som deler omlandet i én
   // sektor per nabo, så hvert nabonavn hører til et sted.
   if (visNaboer && d.nabogrenser?.length) {
@@ -302,20 +331,26 @@ export function byggPlakat(d, valg = {}) {
     ut += `</g>`;
   }
 
-  // Kart: tetthetsbånd klippet til kommunen, så omriss over
-  ut += `<g clip-path="url(#${id}a)"><g clip-path="url(#${id}c)">`;
-  ut += `<path d="${omrissSti}" fill="${F.land}" fill-rule="evenodd"/>`;
-  for (const b of bandSti) {
-    ut += `<path d="${b.sti}" fill="${P.skala[Math.min(b.nivå, P.skala.length - 1)]}" fill-rule="evenodd"/>`;
-  }
-  if (visDelomrader && d.delomrader?.length) {
-    for (const o of d.delomrader) {
+  // Kart: tetthetsbånd klippet til kommunen, så omriss over.
+  // Hvert bånd får sin egen gruppe, slik at animasjonen kan tenne dem ett om
+  // gangen. Det koster noen hundre tegn i filen og er verdt det.
+  const kartG = `<g clip-path="url(#${id}a)"><g clip-path="url(#${id}c)">`;
+  ut += LAG("land") + kartG + `<path d="${omrissSti}" fill="${F.land}" fill-rule="evenodd"/></g></g>`;
+  bandSti.forEach((b, i) => {
+    ut += LAG(`band${i}`) + kartG +
+      `<path d="${b.sti}" fill="${P.skala[Math.min(b.nivå, P.skala.length - 1)]}" fill-rule="evenodd"/></g></g>`;
+  });
+  ut += LAG("omradegrenser");
+  if (visOmrader && d.omrader?.length) {
+    ut += kartG;
+    for (const o of d.omrader) {
       ut += `<path d="${o.ring.map(r => ringTilSti(r, pt)).join(" ")}" fill="none" stroke="#ffffff" stroke-width="0.6" opacity="0.6" fill-rule="evenodd"/>`;
     }
+    ut += `</g></g>`;
   }
-  ut += `</g>`;
-  ut += `<path d="${omrissSti}" fill="none" stroke="${F.ink}" stroke-width="1.3" stroke-linejoin="round" fill-rule="evenodd"/>`;
-  ut += `</g>`;
+  ut += LAG("omriss");
+  ut += `<g clip-path="url(#${id}a)"><path d="${omrissSti}" fill="none" stroke="${F.ink}" ` +
+    `stroke-width="1.3" stroke-linejoin="round" fill-rule="evenodd"/></g>`;
 
   // Grafpanelene tegnes sist og legger seg over alt annet. Begge navnelagene
   // må derfor styre unna hele panelet, ikke bare selve grafflaten.
@@ -330,35 +365,37 @@ export function byggPlakat(d, valg = {}) {
   const dekkes = (x, y, w, h) => paneler.some(t =>
     x < t.x + t.w && x + w > t.x && y < t.y + t.h && y + h > t.y);
 
+  ut += LAG("omradenavn");
   // Delområdenavn inne i kommunen. Boksene tas vare på, så nabonavnene
   // utenfor grensa kan styre unna dem — de to møtes nær grensa.
-  const delBokser = [];
-  const droppet = { naboer: 0, delomrader: 0, innover: 0 };
-  if (visDelomrader) {
+  const omrBokser = [];
+  const droppet = { naboer: 0, omrader: 0, innover: 0 };
+  if (visOmrader) {
     const satt = [];
-    for (const o of (d.delomrader || [])) {
+    for (const o of (d.omrader || [])) {
       const [x, y] = pt([o.x, o.y]);
-      const b = bredde(o.navn, T.delomradeKart) + 3;
-      if (dekkes(x - b / 2, y - T.delomradeKart * 0.8, b, T.delomradeKart * 1.1) ||
-        satt.some(t => Math.abs(t.x - x) < (t.b + b) / 2 && Math.abs(t.y - y) < T.delomradeKart * 1.6)) {
-        droppet.delomrader++; continue;
+      const b = bredde(o.navn, T.omradeKart) + 3;
+      if (dekkes(x - b / 2, y - T.omradeKart * 0.8, b, T.omradeKart * 1.1) ||
+        satt.some(t => Math.abs(t.x - x) < (t.b + b) / 2 && Math.abs(t.y - y) < T.omradeKart * 1.6)) {
+        droppet.omrader++; continue;
       }
       satt.push({ x, y, b });
-      delBokser.push({ x: x - b / 2, y: y - T.delomradeKart * 0.78, w: b, h: T.delomradeKart * 1.1 });
+      omrBokser.push({ x: x - b / 2, y: y - T.omradeKart * 0.78, w: b, h: T.omradeKart * 1.1 });
       // Mørkt bånd under navnet krever lys tekst, ellers forsvinner det.
       // Hvor grensen går avhenger av paletten: se lysFra i charts.js.
       const mørkt = P.lysFra < flate.terskler.length &&
         flate.verdi(o.x, o.y) >= flate.terskler[P.lysFra];
-      const attr = `x="${r1(x)}" y="${r1(y)}" font-size="${T.delomradeKart}" font-weight="600" text-anchor="middle"`;
+      const attr = `x="${r1(x)}" y="${r1(y)}" font-size="${T.omradeKart}" font-weight="600" text-anchor="middle"`;
       ut += medGlorie(attr, esc(o.navn), mørkt ? "#ffffff" : F.ink,
         mørkt ? P.halo : "#ffffff", 2.2);
     }
   }
 
+  ut += LAG("nabonavn");
   // Nabokommuner utenfor grensa. Annet fylke merkes med strek og fylkesnavn,
   // ikke med farge alene.
   if (visNaboer) {
-    const satt = [...delBokser.map(b => ({ x: b.x, y: b.y, b: b.w, h: b.h }))];
+    const satt = [...omrBokser.map(b => ({ x: b.x, y: b.y, b: b.w, h: b.h }))];
     // Midten av kommunen, til å klippe ankerpunkt som faller utenfor arket
     const [mx, my] = pt([bw / 2, bh / 2]);
     const trygg = { x0: ARK.marg + 4, y0: ARK.marg + 4, x1: ARK.b - ARK.marg - 4, y1: ARK.h - ARK.marg - FOT - 4 };
@@ -441,6 +478,7 @@ export function byggPlakat(d, valg = {}) {
     }
   }
 
+  ut += LAG("tittel-navn");
   // --- Tittelblokk øverst til venstre, med folketallet som eget trinn.
   // Tittelen ligger oppå kartet. Det går bra over sjø og tynt befolket land,
   // men ikke over et tett bånd, så den får hvit bunn der — og bare der.
@@ -449,13 +487,16 @@ export function byggPlakat(d, valg = {}) {
       `width="${r1(tittelBoks.w + 10)}" height="${r1(tittelBoks.h + 6)}" fill="#ffffff"/>`;
   }
   const tx = ARK.marg;
-  let ty = ARK.marg + navnStr * 0.78;
+  let ty = ARK.marg + NAVN_SLOT;
   ut += `<text x="${r1(tx)}" y="${r1(ty)}" font-size="${r1(navnStr)}" font-weight="700" fill="${F.ink}" letter-spacing="-0.4">${esc(d.navn)}</text>`;
+  ty += 14;
   if (visFylke) {
-    ty += 14;
     ut += `<text x="${r1(tx)}" y="${r1(ty)}" font-size="11" fill="${F.ink2}" letter-spacing="3">${esc(d.fylke.toUpperCase())}</text>`;
   }
   ty += folkeStr + 4;
+  // Navnet og tallene er hvert sitt lag: i animasjonen krysstones navnet mens
+  // folketallet teller seg over til neste kommune.
+  ut += LAG("tittel-tall");
   ut += `<text x="${r1(tx)}" y="${r1(ty)}" font-size="${folkeStr}" font-weight="700" fill="${P.primar}">${tall(folke)}</text>`;
   ty += 8;
   ut += `<text x="${r1(tx)}" y="${r1(ty)}" font-size="6" fill="${F.ink2}" letter-spacing="1.7">BOSATTE 1. JANUAR ${d.folketall.aar.at(-1)}</text>`;
@@ -479,18 +520,24 @@ export function byggPlakat(d, valg = {}) {
       `width="${r1(b.w + 2 * PAD)}" height="${r1(b.h + 2 * PAD)}" fill="#ffffff"/>` +
       `<g transform="translate(${r1(b.x)},${r1(b.y + hode)})">${innhold}</g>`;
   };
-  ut += g("pyramide", bokser.pyramide && pyramide({ ...d, aarPyramide: valg.aarPyramide ?? 2026 }, bokser.pyramide, P));
-  ut += g("folketall", bokser.folketall && folketall(d, bokser.folketall, P));
-  if (harDel) ut += g("delomrader", bokser.delomrader && delomrader(d, bokser.delomrader, P));
-  ut += g("forklaring", bokser.forklaring && tetthetsforklaring(flate.terskler, bokser.forklaring, P), 7);
+  ut += LAG("graf-folketall") + g("folketall", bokser.folketall && folketall(d, bokser.folketall, P));
+  ut += LAG("graf-pyramide") + g("pyramide", bokser.pyramide && pyramide({ ...d, aarPyramide: valg.aarPyramide ?? 2026 }, bokser.pyramide, P));
+  ut += LAG("graf-omrader");
+  if (harDel) ut += g("omrader", bokser.omrader && omradegraf(d, bokser.omrader, P));
+  ut += LAG("forklaring") + g("forklaring", bokser.forklaring && tetthetsforklaring(flate.terskler, bokser.forklaring, P), 7);
 
+  ut += LAG("fot");
   // --- Kildelinjer og SSBs logo
   const fot = ARK.h - ARK.marg + 12;
   const kilder = [
     "Kart: bosatte på SSBs rutenett 250 m, 1. januar 2025 (NLOD).",
     "Alder og kjønn: SSB, tabell 07459. Sist oppdatert 25.02.2026.",
     "Folketall: SSB, tabell 06913, sammenslåtte tidsserier for kommuneinndelingen 2024. Sist oppdatert 15.04.2026.",
-    "Grenser og sjø: Kartverket, kommuneinndelingen 2024. Delområder: SSB, Klass 1. Fargeskala: ColorBrewer.",
+    "Grenser og sjø: Kartverket, kommuneinndelingen 2024. " +
+    (d.inndeling === "bydel"
+      ? "Bydeler: SSB, Klass 103, koblet til grunnkretser via korrespondanse 2815. "
+      : "Delområder: SSB, Klass 1. ") +
+    "Fargeskala: ColorBrewer.",
   ];
   kilder.forEach((k, i) => {
     ut += `<text x="${ARK.marg}" y="${r1(fot - (kilder.length - 1 - i) * T.kilde * 1.4)}" font-size="${T.kilde}" fill="${F.ink2}">${esc(k)}</text>`;
@@ -498,5 +545,7 @@ export function byggPlakat(d, valg = {}) {
   const logoH = 13;
   ut += logo(r1(ARK.b - ARK.marg - (LOGO_BREDDE / LOGO_HOYDE) * logoH), r1(fot - logoH + 1), logoH, F.ink);
   ut += `</svg>`;
-  return { svg: ut, flate, bokser, droppet, layout, palett: P };
+  const { hode, lag } = splittLag(ut);
+  return { svg: ut.replace(LAG_RE, ""), hode, lag, flate, bokser, droppet, layout,
+    projeksjon: pt, maalestokk: s, palett: P };
 }

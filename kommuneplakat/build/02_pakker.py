@@ -31,9 +31,9 @@ ALDERSTEG = 5          # år per trinn i pyramiden
 MAKS_ALDER = 100       # siste gruppe er «100+»
 MIN_DO_AREAL = 0.02    # andel av kommunens areal: nok alene for et tynt befolket delområde
 MIN_DO_BOSATTE = 150   # bosatte: nok alene for et lite, men folkerikt delområde
-MAKS_DELOMRADER = 15   # flest navn en plakat bærer
+MAKS_OMRADER = 15      # flest navn en plakat bærer
 OMRISS_MIN_MM = 0.45   # minste øy i kommuneomrisset, målt på papiret
-DO_MIN_MM = 0.8        # minste delområdeflate, målt på papiret
+DO_MIN_MM = 0.8        # minste områdeflate, målt på papiret
 
 
 def les_rutenett(path):
@@ -201,7 +201,8 @@ def grader(lon, lat):
 
 def main():
     geo = pickle.load(open(WORK / "geo.pkl", "rb"))
-    land, naboer, delomr, fylkesnavn = geo["land"], geo["naboer"], geo["delomrader"], geo["fylkesnavn"]
+    land, naboer, fylkesnavn = geo["land"], geo["naboer"], geo["fylkesnavn"]
+    omrader, omradenavn, omradenivaa = geo["omrader"], geo["omradenavn"], geo["omradenivaa"]
     nabogrenser, sjoflater = geo.get("nabogrenser", {}), geo.get("sjo", {})
 
     navn = {}
@@ -210,9 +211,6 @@ def main():
         p = f["properties"]
         navn[str(p["kommunenummer"]).zfill(4)] = p["kommunenavn"]
 
-    klass = _json.load(open(RAW / "klass_gk.json", encoding="utf-8"))
-    donavn = {c["code"][:6]: c["name"].strip()
-              for c in klass["codes"] if str(c.get("level")) == "1"}
 
     print("leser rutenett …", flush=True)
     rute_fil = sorted(RAW.glob("*befolkning_250m_*.csv"))
@@ -268,24 +266,24 @@ def main():
         inni = [c for c in ruter if shapely.contains_xy(geom, x0 + c[0] + GRID / 2, y0 + c[1] + GRID / 2)]
         bosatte_rute = sum(c[2] for c in inni)
 
-        # Delområder rangeres på folketall, ikke areal: i en by er alle delområder
+        # Områdene rangeres på folketall, ikke areal: i en by er alle områder
         # små mot kommunens areal, men det er folketallet som bærer en plakat.
         dos = []
-        if knr in delomr:
+        if knr in omrader:
             cand = []
-            for kode, g in delomr[knr].items():
+            for kode, g in omrader[knr].items():
                 shapely.prepare(g)
                 pop = sum(c[2] for c in inni
                           if shapely.contains_xy(g, x0 + c[0] + GRID / 2, y0 + c[1] + GRID / 2))
                 cand.append((pop, kode, g))
             cand.sort(key=lambda t: -t[0])
-            for pop, kode, g in cand[:MAKS_DELOMRADER]:
+            for pop, kode, g in cand[:MAKS_OMRADER]:
                 if pop < MIN_DO_BOSATTE and g.area < MIN_DO_AREAL * geom.area:
                     continue
                 rp = g.representative_point()
                 dos.append({
                     "kode": kode,
-                    "navn": donavn.get(kode, kode),
+                    "navn": omradenavn.get(kode, kode),
                     "x": round(rp.x - x0, 1), "y": round(rp.y - y0, 1),
                     "areal": round(g.area / 1e6, 2),
                     "bosatte": pop,
@@ -322,7 +320,8 @@ def main():
             "omriss": ringer(dropp_sma(forenkle(geom, tol), s_mm, OMRISS_MIN_MM), x0, y0),
             "sjo": ringer(sjoflater.get(knr), x0, y0) if sjoflater.get(knr) is not None else [],
             "nabogrenser": linjer(nabogrenser.get(knr), x0, y0),
-            "delomrader": dos,
+            "inndeling": omradenivaa.get(knr, "delområde"),
+            "omrader": dos,
             "naboer": nb,
             "rutenett": ruter,
             "rutestorrelse": GRID,

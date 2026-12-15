@@ -42,14 +42,21 @@ try:
         print("fargevalg:         ", pg.eval_on_selector_all(".palett", "e => e.map(x => x.dataset.palett)"))
         pg.screenshot(path=str(UT / "app.png"))
 
-        # Bytt palett og se at kartet faktisk endrer farge
-        før = pg.eval_on_selector("#plakat svg path[fill^='#']:nth-of-type(3)", "e => e.getAttribute('fill')")
+        # Bytt palett og se at kartflatene faktisk skifter farge. Teller hvilke
+        # fyllfarger som finnes i plakaten, i stedet for å peke på ett bestemt
+        # element — strukturen i SVG-en endrer seg når laginndelingen endres,
+        # og testen skal ikke knekke av det.
+        farger = "e => [...new Set([...e.querySelectorAll('path[fill^=\"#\"]')]" \
+                 ".map(p => p.getAttribute('fill')))].sort().join(' ')"
+        før = pg.eval_on_selector("#plakat svg", farger)
         pg.click('.palett[data-palett="rodgul"]')
         pg.wait_for_timeout(2000)
-        etter = pg.eval_on_selector("#plakat svg path[fill^='#']:nth-of-type(3)", "e => e.getAttribute('fill')")
-        print(f"palettbytte:        {før} -> {etter}")
+        etter = pg.eval_on_selector("#plakat svg", farger)
+        print(f"palettbytte:        {len(før.split())} farger -> {len(etter.split())} farger")
         if før == etter:
-            avvik.append("palettbyttet endret ikke kartfargen")
+            avvik.append("palettbyttet endret ikke kartfargene")
+        if "#bd0026" not in etter:
+            avvik.append(f"rød-gul palett ga ikke forventet mørk rød — fikk {etter}")
         pg.click('.palett[data-palett="gronn"]')
         pg.wait_for_timeout(1500)
 

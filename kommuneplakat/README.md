@@ -30,9 +30,11 @@ docs/                       ← nettstedet (GitHub Pages peker hit)
 build/                      ← byggeskript, publiseres ikke
 ├── 00_hent.sh              henter det som kan hentes automatisk
 ├── felles.py               plakatens utsnitt og generalisering, delt av stegene
-├── 01_geo.py               omriss, naboskap, nabogrenser, sjø, delområder
+├── 01_geo.py               omriss, naboskap, nabogrenser, sjø, bydel/delområde
 ├── 02_pakker.py            én datapakke per kommune
 ├── 03_font.py              Open Sans → faste snitt, nedkortet, base64
+├── anim.mjs                lager rutene til animasjonsfilmen
+├── film.sh                 rasteriserer rutene og setter sammen mp4-en
 ├── qa_alle.mjs             bygger alle 357 i alle tre palettene og teller avvik
 ├── test_plakat.mjs         bygger utvalgte plakater til fil
 ├── test_geo.py             røyktest av geometristegene før full kjøring
@@ -133,10 +135,77 @@ like lange på papiret uansett kommunestørrelse. De deler omlandet i én sektor
 nabo, så hvert nabonavn hører til et sted. 93 prosent av nabonavnene får plass;
 resten faller bort der grafene og andre navn tar plassen.
 
-**Delområder** er grunnkretser slått sammen på de seks første sifrene i
-grunnkretsnummeret, med navn fra Klass 1. De rangeres på folketall, ikke areal:
-i en by er alle delområder små mot kommunens areal, men det er folketallet som
-bærer en plakat. Høyst 15 navn per plakat.
+**Bydel der den finnes, ellers delområde.** Oslo, Bergen, Stavanger og
+Trondheim har bydeler, og det er dem folk bruker. De 353 andre kommunene får
+delområder: grunnkretser slått sammen på de seks første sifrene i
+grunnkretsnummeret, med navn fra Klass 1.
+
+Bydel kan ikke utledes av grunnkretsnummeret. Koden `030101` er delområdet
+«Sentrum 1» i Klass 1 og bydelen «Gamle Oslo» i Klass 103 — samme seks sifre,
+to ulike inndelinger. Koblingen hentes fra SSBs korrespondansetabell 2815,
+*Bydelsinndeling 2020 – Delområde- og grunnkretsinndeling 2026*, som er samme
+grunnkretsversjon som brukes ellers. Alle 1 669 grunnkretsene i de fire byene
+er dekket, uten hull, og summen av bosatte per bydel er eksakt lik kommunens
+egen rutesum.
+
+Grunnen til at det ble gjort om: delområdene i de fire byene er analyseenheter
+navngitt etter ett sted inne i seg, men de dekker langt mer. Delområdet
+«Fossum» i Oslo har 34 000 bosatte over 8,3 km²; det Fossum folk mener, er et
+hjørne av det. Og tre av Oslos største delområder — Bjerke, Grorud, Østensjø —
+deler navn med en bydel uten å ha samme grenser. Den forvekslingen er den
+farligste, for den ser riktig ut. Nå står det Grünerløkka, Gamle Oslo og
+Frogner i stedet, med tall som kjennes igjen.
+
+Områdene rangeres på folketall, ikke areal: i en by er alle områder små mot
+kommunens areal, men det er folketallet som bærer en plakat. Høyst 15 navn per
+plakat — det treffer bare Oslo, som har 17 bydeler.
+
+## Animasjonsfilmen
+
+`build/kommuneplakat-film.mp4` er en 31 sekunders film i samme format som
+plakaten, 1080 × 1512, til sosiale medier. Plakaten bygges opp lag for lag,
+morfes til to andre kommuner og ender med en payoff.
+
+```
+node build/anim.mjs      # skriver rutene som SVG til /tmp/kpfilm
+bash build/film.sh       # rasteriserer og koder, én mp4 per scene
+```
+
+Filmen tegner ingenting selv. `poster.js` leverer plakaten oppdelt i navngitte
+lag — `sjo`, `band0`–`band5`, `omriss`, `nabonavn`, `graf-pyramide` og så
+videre — og filmen tenner og slukker dem. Det betyr at filmen ikke kan komme i
+utakt med plakaten: rettes en farge eller en etikett, følger filmen etter. Lag-
+markørene er SVG-kommentarer og endrer ingenting i den vanlige plakaten.
+
+**Grensa morfes på ekte.** Kommunens største ring hentes ut, projiseres til
+arkets millimeter, og resamples til 220 jevnt fordelte punkter. De to ringene
+pares så opp: motsatt omløpsretning snus, og startpunktet roteres til det som
+gir minst samlet avstand. Uten den oppretting vrir formen seg om seg selv i
+stedet for å gli. Deretter interpoleres punkt for punkt.
+
+Bare hovedringen morfes. Øyer og holmer kan ikke pares opp meningsfullt — Oslo
+har 12 ringer i omrisset, Karmøy over hundre — så de tones med fyllet, mens
+hovedformen glir. Flatene klippes til den morfende formen, ellers stikker Oslos
+tette bånd utenfor grensa så snart formen trekker seg bort, og det leses som at
+fyllet renner ut av kommunen. Formen fylles med landfarge først, så den ikke
+står tom innvendig midtveis.
+
+**Tetthetsflatene krysstones derimot.** To kommuner har ulikt rutenett, og å
+interpolere mellom dem ville vært å dikte befolkning som ikke finnes.
+
+**Grafene interpoleres i tallene.** Pyramiden endrer form fordi
+alderssammensetningen faktisk endrer seg, og folketallet teller seg fra den ene
+kommunen til den andre. Mellomverdiene er ikke statistikk, men de står på
+skjermen i under et sekund og leses som bevegelse, ikke som tall.
+
+Etikettene går ut før overgangen og inn etter den. Et første forsøk krysstonet
+alt samtidig, og da lå to sett nabonavn, to tegnforklaringer og to
+områdegrafer oppå hverandre i et helt sekund. Stolpegrafen bytter raskere enn
+resten: den ligger i båndet nederst, langt fra kartet, og trenger ikke vente.
+
+Kommunene velges øverst i `anim.mjs`. Nå er det Oslo, Karmøy og Alta: tett by,
+øykommune, vidstrakt nord. Folketallet faller fra 728 714 til 22 074 mens
+arealet går fra 454 til 3 855 km².
 
 ## Forbehold
 
@@ -144,10 +213,7 @@ bærer en plakat. Høyst 15 navn per plakat.
   bare totalbefolkning på det nivået. Det organiske uttrykket kommer av glattingen.
 - **Kartet viser 2025-tall på 2024-grenser.** Summen av ruter i en kommune ligger
   omtrent 2 prosent under folketallet for 2026, mest fordi årgangene er ulike.
-- **Bydeler er ikke med.** Oslo, Bergen, Stavanger og Trondheim har en egen
-  bydelsinndeling (Klass 103) som ikke kan utledes av grunnkretsnummeret — kodene
-  kolliderer med delområdekodene uten å bety det samme. Plakaten bruker delområder.
-- **105 kommuner har bare ett delområde** og får derfor ingen delområdenavn.
+- **105 kommuner har bare ett delområde** og får derfor ingen områdenavn.
 - **Folketallsserien har hull og brudd.** SSBs aggregering bakdaterer ikke en
   kommune som er satt sammen av DELER av en oppdelt kommune — en sum krever hele
   kommuner. 17 kommuner får derfor ingen tall før sammenslåingen: Narvik og
@@ -168,6 +234,10 @@ bærer en plakat. Høyst 15 navn per plakat.
   geometrien.
 - **Skriften i SVG-en.** SVG-en viser til Open Sans ved navn. PDF-en har skriften
   bygd inn, så den er det som bør sendes til trykkeriet.
+- **Noen delområdenavn er arvegods.** Alta har delområder som heter «Tidligere
+  Talvik Kommune Øst». Det er det offisielle navnet i Klass 1, og plakaten
+  gjengir det som det står heller enn å finne på noe penere. De fire største
+  byene slipper unna dette fordi de bruker bydel.
 - Layouten er sett over for et utvalg kommuner, ikke alle 357, men `qa_alle.mjs`
   teller grafer og navn som ikke fikk plass, for alle 357 i alle tre palettene.
 
@@ -179,6 +249,7 @@ bærer en plakat. Høyst 15 navn per plakat.
 | Alder og kjønn 2026 | SSB, tabell 07459 (25.02.2026) | CC BY 4.0 |
 | Folketall 1951–2026 | SSB, tabell 06913, sammenslåtte tidsserier for kommuneinndelingen 2024 (15.04.2026) | CC BY 4.0 |
 | Grunnkretser og delområder | SSB, Klass 1; Geonorge | CC BY 4.0 |
+| Bydeler (Oslo, Bergen, Stavanger, Trondheim) | SSB, Klass 103 via korrespondanse 2815 | CC BY 4.0 |
 | Kommunegrenser | Kartverket via Geonorge og robhop/fylker-og-kommuner | CC BY 4.0 |
 | Kommunehistorikk (seriebrudd) | SSB, Klass 131 | CC BY 4.0 |
 | Fargeskalaer | ColorBrewer, Cynthia Brewer og Mark Harrower, Pennsylvania State University | Apache 2.0 |

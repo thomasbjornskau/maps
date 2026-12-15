@@ -94,7 +94,7 @@ export const T = {
   grafTittel: 7.0, grafUnder: 4.4,     // overskrift og undertittel på smågrafene
   akse: 4.0, aksenavn: 4.0,            // aksetall og benevning
   etikett: 4.2, serie: 5.2,            // dataetiketter og direkte merking
-  delomradeKart: 5.6,                  // delområdenavn inne i kartet
+  omradeKart: 5.6,                  // områdenavn inne i kartet
   nabo: 6.2, naboFylke: 4.0,           // nabokommuner utenfor grensa
   forklaringTittel: 4.8, forklaring: 4.0,
   kilde: 3.8,
@@ -259,8 +259,8 @@ export function folketall(d, b, P) {
 }
 
 /** Delområder etter folketall, sorterte liggende stolper. */
-export function delomrader(d, b, P, maksRader = 12) {
-  const liste = (d.delomrader || []).filter(x => x.bosatte > 0).slice(0, maksRader);
+export function omradegraf(d, b, P, maksRader = 12) {
+  const liste = (d.omrader || []).filter(x => x.bosatte > 0).slice(0, maksRader);
   if (liste.length < 3) return "";
   const top = Math.max(...liste.map(x => x.bosatte));
   // Navnekolonnen måles mot det lengste navnet, ikke mot en fast andel.
@@ -277,7 +277,10 @@ export function delomrader(d, b, P, maksRader = 12) {
   const stolpe = Math.min(rad * 0.78, 7);
   const bredde = b.w - navnBredde - tallBredde;
 
-  let s = hode("Delområder", "Bosatte per 250-metersrute, summert, 2025");
+  // Overskriften følger inndelingen kommunen faktisk har. Oslo, Bergen,
+  // Stavanger og Trondheim har bydeler; resten har delområder.
+  const tittel = d.inndeling === "bydel" ? "Bydeler" : "Delområder";
+  let s = hode(tittel, "Bosatte per 250-metersrute, summert, 2025");
   liste.forEach((x, i) => {
     const y = i * rad + (rad - stolpe) / 2;
     const w = (x.bosatte / top) * bredde;

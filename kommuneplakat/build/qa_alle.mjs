@@ -14,7 +14,7 @@ function kjør(palett) {
     feil: 0, sumKB: 0, maksKB: 0, verst: "",
     utenPyramide: [], utenFolketall: [], utenForklaring: [], utenBånd: [],
     droppedeNaboer: 0, naboerTotalt: 0, verstNabo: ["", 0],
-    droppedeDelomr: 0, innover: 0, avkortet: [],
+    droppedeOmr: 0, innover: 0, avkortet: [],
   };
   for (const d of pakker) {
     try {
@@ -27,7 +27,7 @@ function kjør(palett) {
       if (!flate.bånd.length) r.utenBånd.push(d.navn);
       r.naboerTotalt += (d.naboer || []).length;
       r.droppedeNaboer += droppet.naboer;
-      r.droppedeDelomr += droppet.delomrader;
+      r.droppedeOmr += droppet.omrader;
       r.innover += droppet.innover;
       if (droppet.naboer > r.verstNabo[1]) r.verstNabo = [d.navn, droppet.naboer];
       const v = d.folketall.verdier, f = v.findIndex(x => x != null);
@@ -52,7 +52,7 @@ for (const p of Object.keys(PALETTER)) {
     `(${(100 * (1 - r.droppedeNaboer / r.naboerTotalt)).toFixed(1)} %), ` +
     `${r.innover} måtte innenfor grensa` +
     (r.droppedeNaboer ? `, verst: ${r.verstNabo[0]} mangler ${r.verstNabo[1]}` : ""));
-  console.log(`delområdenavn droppet: ${r.droppedeDelomr}`);
+  console.log(`områdenavn droppet: ${r.droppedeOmr}`);
   for (const k of ["utenPyramide", "utenFolketall", "utenForklaring", "utenBånd"]) {
     if (r[k].length) { console.log(`  ${k}: ${r[k].length} — ${r[k].slice(0, 6).join(", ")}`); avvik++; }
   }
