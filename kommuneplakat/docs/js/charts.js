@@ -86,7 +86,7 @@ export const palett = navn => PALETTER[navn] || PALETTER[STANDARDPALETT];
 /** Nøytrale farger. Felles for alle paletter. */
 export const F = {
   ink: "#274246", ink2: "#5e787a", grid: "#d9dfe0", zero: "#a9b5b7",
-  sjo: "#c3d3dc", sjoKant: "#a7bcc8", land: "#f7f9f8",
+  sjo: "#cfdffa", sjoKant: "#9fb6d8", land: "#f7f9f8",
 };
 
 /** Skriftstørrelser i millimeter, samlet så hierarkiet kan leses av én gang. */
@@ -104,6 +104,8 @@ const nf = new Intl.NumberFormat("nb-NO");
 export const tall = v => (v == null ? "–" : nf.format(Math.round(v)));
 const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 const r1 = v => Math.round(v * 10) / 10;
+// Grovt anslag på tekstbredde, nok til å reservere plass.
+const bredde = (s, str) => String(s).length * str * 0.54;
 
 function txt(x, y, s, o = {}) {
   const a = [`x="${r1(x)}"`, `y="${r1(y)}"`, `font-size="${o.size ?? T.etikett}"`,
@@ -145,7 +147,9 @@ export function pyramide(d, b, P) {
   const topp = 10;                         // rom til «Menn»/«Kvinner» i flaten
   const hoyde = b.h - HODE_H - 11 - topp;
   const rad = hoyde / n;
-  const stolpe = rad * 0.62;               // ~50 prosent luft mellom stolpene
+  const stolpe = rad * 0.8;                // ~25 prosent luft: tettere enn standardens
+                                           // 50 prosent, fordi 21 aldersgrupper leses som
+                                           // én form og luften da bryter formen opp
   const midtV = halv, midtH = halv + navnBredde + gap;
   const sx = v => (v / aksMaks) * halv;
 
@@ -266,8 +270,11 @@ export function delomrader(d, b, P, maksRader = 12) {
   const navnBredde = Math.min(b.w * 0.5, lengst * navnStr * 0.54 + 3);
   const tallBredde = 19;
   const hoyde = b.h - HODE_H;
-  const rad = hoyde / liste.length;
-  const stolpe = Math.min(rad * 0.62, 6);
+  // Tak på radhøyden: Nærøysund har fem delområder, og uten tak ble de fem
+  // stolpene strødd utover hele boksen med 16 mm luft mellom. Grafen får
+  // heller være lav enn gissen.
+  const rad = Math.min(hoyde / liste.length, 11);
+  const stolpe = Math.min(rad * 0.78, 7);
   const bredde = b.w - navnBredde - tallBredde;
 
   let s = hode("Delområder", "Bosatte per 250-metersrute, summert, 2025");
@@ -282,21 +289,36 @@ export function delomrader(d, b, P, maksRader = 12) {
   return s;
 }
 
+const RUTE_B = 17, RUTE_H = 5.5, RUTE_GAP = 1.8;
+
+/**
+ * Bredden tegnforklaringen trenger.
+ *
+ * Antall klasser varierer med kommunen — Larvik har fire bånd, Oslo seks — så
+ * en fast bredde gir enten en halvtom hvit flate eller etiketter som skriver
+ * oppå hverandre. Her regnes bredden av innholdet.
+ */
+export function forklaringBredde(n) {
+  const ogOver = bredde("og over", T.forklaring);
+  const sjo = bredde("sjø", T.forklaring);
+  return n * (RUTE_B + RUTE_GAP) + ogOver + 10 + Math.max(RUTE_B, sjo) + 2;
+}
+
 /** Tegnforklaring for tetthetsflaten, med klassegrenser og sjøruten. */
 export function tetthetsforklaring(terskler, b, P) {
-  const ruteH = 5, gap = 1.8;
   let s = txt(0, -2.2, "Bosatte per kvadratkilometer", { size: T.forklaringTittel, weight: 700 });
   const n = terskler.length;
-  const bredde = Math.min(19, (b.w - (n - 1) * gap) / (n + 1.6));
-  terskler.forEach((t, i) => {
-    const x = i * (bredde + gap);
-    s += `<rect x="${r1(x)}" y="2.5" width="${r1(bredde)}" height="${ruteH}" fill="${P.skala[i]}" stroke="${F.zero}" stroke-width="0.2"/>`;
-    s += txt(x, 2.5 + ruteH + 5, tall(t), { size: T.forklaring, fill: F.ink2 });
+  terskler.forEach((v, i) => {
+    const x = i * (RUTE_B + RUTE_GAP);
+    s += `<rect x="${r1(x)}" y="2.5" width="${RUTE_B}" height="${RUTE_H}" fill="${P.skala[i]}" stroke="${F.zero}" stroke-width="0.2"/>`;
+    s += txt(x, 2.5 + RUTE_H + 5, tall(v), { size: T.forklaring, fill: F.ink2 });
   });
-  s += txt(n * (bredde + gap), 2.5 + ruteH + 5, "og over", { size: T.forklaring, fill: F.ink2 });
+  // «og over» hører til øverste klasse og står rett etter den
+  const etter = n * (RUTE_B + RUTE_GAP);
+  s += txt(etter, 2.5 + RUTE_H + 5, "og over", { size: T.forklaring, fill: F.ink2 });
   // Sjøen forklares med, ellers må leseren gjette på den blå flaten
-  const sx = (n + 0.6) * (bredde + gap);
-  s += `<rect x="${r1(sx)}" y="2.5" width="${r1(bredde)}" height="${ruteH}" fill="${F.sjo}" stroke="${F.sjoKant}" stroke-width="0.2"/>`;
-  s += txt(sx, 2.5 + ruteH + 5, "sjø", { size: T.forklaring, fill: F.ink2 });
+  const sx = etter + bredde("og over", T.forklaring) + 10;
+  s += `<rect x="${r1(sx)}" y="2.5" width="${RUTE_B}" height="${RUTE_H}" fill="${F.sjo}" stroke="${F.sjoKant}" stroke-width="0.2"/>`;
+  s += txt(sx, 2.5 + RUTE_H + 5, "sjø", { size: T.forklaring, fill: F.ink2 });
   return s;
 }

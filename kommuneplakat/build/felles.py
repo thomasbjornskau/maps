@@ -7,23 +7,52 @@ Holdes i takt med docs/js/poster.js.
 import shapely
 
 ARK_B, ARK_H, MARG = 500.0, 700.0, 30.0
-FOT_RESERVE, TITTEL_KLARING, NAVNEPLASS = 34.0, 26.0, 26.0
-SLAKK = 0.08          # litt ekstra, så små endringer i oppsettet ikke blottlegger hjørner
+FOT_RESERVE = 34.0      # kildelinjer og logo nederst
+LUFT = 12.0             # mellom kartet og grafene
+NAVNEPLASS = 26.0       # rom til nabonavn rundt kommunen
+BAND_H = 132.0          # grafbåndet nederst
+KOL_B = 170.0           # grafkolonnen til høyre
+SLAKK = 0.08            # litt ekstra, så små endringer i oppsettet ikke blottlegger hjørner
+
+
+def kart_omrade(layout):
+    """Flaten kartet får, uten grafene. Tittelen ligger oppå, grafene ikke."""
+    bunn = ARK_H - MARG - FOT_RESERVE
+    if layout == "bunn":
+        return MARG, MARG, ARK_B - 2 * MARG, bunn - BAND_H - LUFT - MARG
+    return MARG, MARG, ARK_B - 2 * MARG - KOL_B - LUFT, bunn - MARG
+
+
+def velg_layout(bw, bh):
+    """Grafene i et bånd nederst, eller i en kolonne til høyre.
+
+    Valget tas av kartet: begge oppsettene prøves, og det som gir størst
+    målestokk vinner. En bred eller kvadratisk kommune får båndet nederst;
+    en avlang kommune som Larvik, 27 × 60 km, får kolonnen til høyre, der
+    arket er høyt og smalt akkurat som kommunen.
+    """
+    best = None
+    for layout in ("bunn", "hoyre"):
+        ox, oy, ob, oh = kart_omrade(layout)
+        s = min((ob - 2 * NAVNEPLASS) / max(bw, 1.0),
+                (oh - 2 * NAVNEPLASS) / max(bh, 1.0))
+        if best is None or s > best[1]:
+            best = (layout, s, ox, oy, ob, oh)
+    return best
 
 
 def utsnitt(geom):
     """Kartutsnittet plakaten faktisk viser, i kommunens egne koordinater.
 
-    Returnerer (rektangel, s) der s er millimeter per meter. Et langt, smalt
-    Larvik får plass til 14 km sjø på hver side; et kompakt Oslo nesten ingen.
+    Returnerer (rektangel, s) der s er millimeter per meter. Sjøen tegnes
+    under hele arket, så rektangelet er hele plakaten regnet om til meter,
+    ikke bare kartflaten.
     """
     minx, miny, maxx, maxy = geom.bounds
     bw, bh = maxx - minx, maxy - miny
-    omr_b, omr_h = ARK_B - 2 * MARG, ARK_H - 2 * MARG - FOT_RESERVE
-    s = min((omr_b - 2 * NAVNEPLASS) / max(bw, 1.0),
-            (omr_h - TITTEL_KLARING - 2 * NAVNEPLASS) / max(bh, 1.0))
-    offX = MARG + (omr_b - bw * s) / 2
-    offY = MARG + (omr_h - bh * s) / 2
+    _, s, ox, oy, ob, oh = velg_layout(bw, bh)
+    offX = ox + (ob - bw * s) / 2
+    offY = oy + (oh - bh * s) / 2
     vx, vy = (ARK_B * SLAKK) / s, (ARK_H * SLAKK) / s
     return shapely.box(minx - offX / s - vx,
                        miny - (ARK_H - offY - bh * s) / s - vy,
