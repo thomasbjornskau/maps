@@ -33,6 +33,8 @@ build/                      ← byggeskript, publiseres ikke
 ├── 01_geo.py               omriss, naboskap, nabogrenser, sjø, delområder
 ├── 02_pakker.py            én datapakke per kommune
 ├── 03_font.py              Open Sans → faste snitt, nedkortet, base64
+├── anim.mjs                lager rutene til animasjonsfilmen
+├── film.sh                 rasteriserer rutene og setter sammen mp4-en
 ├── qa_alle.mjs             bygger alle 357 i alle tre palettene og teller avvik
 ├── test_plakat.mjs         bygger utvalgte plakater til fil
 ├── test_geo.py             røyktest av geometristegene før full kjøring
@@ -138,6 +140,39 @@ grunnkretsnummeret, med navn fra Klass 1. De rangeres på folketall, ikke areal:
 i en by er alle delområder små mot kommunens areal, men det er folketallet som
 bærer en plakat. Høyst 15 navn per plakat.
 
+## Animasjonsfilmen
+
+`build/kommuneplakat-film.mp4` er en 25 sekunders film i samme format som
+plakaten, 1080 × 1512, til sosiale medier. Plakaten bygges opp lag for lag,
+morfes til to andre kommuner og ender med en payoff.
+
+```
+node build/anim.mjs      # skriver rutene som SVG til /tmp/kpfilm
+bash build/film.sh       # rasteriserer og koder, én mp4 per scene
+```
+
+Filmen tegner ingenting selv. `poster.js` leverer plakaten oppdelt i navngitte
+lag — `sjo`, `band0`–`band5`, `omriss`, `nabonavn`, `graf-pyramide` og så
+videre — og filmen tenner og slukker dem. Det betyr at filmen ikke kan komme i
+utakt med plakaten: rettes en farge eller en etikett, følger filmen etter. Lag-
+markørene er SVG-kommentarer og endrer ingenting i den vanlige plakaten.
+
+**Morfingen er to ting samtidig.** Kartlagene krysstones — to kommuner har ulik
+form og ulikt rutenett, og å interpolere mellom dem ville vært å dikte en
+kommune som ikke finnes. Grafene interpoleres derimot i tallene: pyramiden
+endrer form fordi alderssammensetningen faktisk endrer seg, og folketallet
+teller seg fra den ene kommunen til den andre. Mellomverdiene er ikke
+statistikk, men de står på skjermen i under et sekund og leses som bevegelse,
+ikke som tall.
+
+Overgangen går i tre faser — etikettene ut, kartet over, etikettene inn. Et
+første forsøk krysstonet alt samtidig, og da lå to sett nabonavn, to
+tegnforklaringer og to delområdegrafer oppå hverandre i et helt sekund.
+
+Kommunene velges øverst i `anim.mjs`. Nå er det Oslo, Karmøy og Alta: tett by,
+øykommune, vidstrakt nord. Folketallet faller fra 728 714 til 22 074 mens
+arealet går fra 454 til 3 855 km².
+
 ## Forbehold
 
 - **Rutenettet er 250 m, ikke 100 m.** SSB publiserer ikke finere enn 250 m, og
@@ -168,6 +203,9 @@ bærer en plakat. Høyst 15 navn per plakat.
   geometrien.
 - **Skriften i SVG-en.** SVG-en viser til Open Sans ved navn. PDF-en har skriften
   bygd inn, så den er det som bør sendes til trykkeriet.
+- **Noen delområdenavn er arvegods.** Alta har delområder som heter «Tidligere
+  Talvik Kommune Øst». Det er det offisielle navnet i Klass 1, og plakaten
+  gjengir det som det står heller enn å finne på noe penere.
 - Layouten er sett over for et utvalg kommuner, ikke alle 357, men `qa_alle.mjs`
   teller grafer og navn som ikke fikk plass, for alle 357 i alle tre palettene.
 
