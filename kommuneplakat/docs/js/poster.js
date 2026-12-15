@@ -546,5 +546,6 @@ export function byggPlakat(d, valg = {}) {
   ut += logo(r1(ARK.b - ARK.marg - (LOGO_BREDDE / LOGO_HOYDE) * logoH), r1(fot - logoH + 1), logoH, F.ink);
   ut += `</svg>`;
   const { hode, lag } = splittLag(ut);
-  return { svg: ut.replace(LAG_RE, ""), hode, lag, flate, bokser, droppet, layout, palett: P };
+  return { svg: ut.replace(LAG_RE, ""), hode, lag, flate, bokser, droppet, layout,
+    projeksjon: pt, maalestokk: s, palett: P };
 }

@@ -30,6 +30,8 @@ const KOMMUNER = ["0301", "1149", "5601"];
 const PALETT = "gronn";
 
 const URL = "thomasbjornskau.github.io/maps/kommuneplakat/docs";
+const INK = "#274246";
+const LAND = "#f7f9f8";
 
 // ---------------------------------------------------------------- hjelpere
 
@@ -93,6 +95,77 @@ function helPlakat(p, o, utenom = []) {
   return synlig(svg, o);
 }
 
+// ------------------------------------------------- morfing av kommunegrensa
+
+/**
+ * Morfer selve kommunegrensa fra én kommune til en annen.
+ *
+ * Bare hovedringen morfes — den største landmassen. Øyer og holmer kan ikke
+ * pares opp meningsfullt (Oslo har 12 ringer, Karmøy over hundre), så de
+ * tones. Det er hovedformen øyet følger uansett.
+ *
+ * Tre ting må stemme før to ringer kan interpoleres punkt for punkt:
+ * de må ha like mange punkter, jevnt fordelt langs omkretsen; de må gå samme
+ * vei rundt; og de må starte på «samme» sted. Starter de feil, vrir formen
+ * seg om seg selv i stedet for å gli.
+ */
+const N_PUNKT = 220;
+
+const areal = r => {
+  let a = 0;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1];
+  return a / 2;                                  // fortegnet sier hvilken vei den går
+};
+
+/** Kommunens største ring, projisert til arkets millimeter. */
+function hovedring(p) {
+  const ringer = p.d.omriss.map(r => r.map(q => p.r.projeksjon(q)));
+  return ringer.reduce((a, b) => (Math.abs(areal(b)) > Math.abs(areal(a)) ? b : a));
+}
+
+/** Jevnt fordelte punkter langs ringen, uavhengig av hvor tett originalen er. */
+function jevn(ring, n) {
+  const lengder = [0];
+  for (let i = 1; i <= ring.length; i++) {
+    const a = ring[i - 1], b = ring[i % ring.length];
+    lengder.push(lengder[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]));
+  }
+  const total = lengder[ring.length];
+  const ut = [];
+  let j = 0;
+  for (let i = 0; i < n; i++) {
+    const mål = (i / n) * total;
+    while (j < ring.length - 1 && lengder[j + 1] < mål) j++;
+    const seg = lengder[j + 1] - lengder[j];
+    const f = seg > 0 ? (mål - lengder[j]) / seg : 0;
+    const a = ring[j], b = ring[(j + 1) % ring.length];
+    ut.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+  }
+  return ut;
+}
+
+/** Roterer B slik at den starter der A starter, og snur den om den går motsatt vei. */
+function parre(A, B) {
+  if (Math.sign(areal(A)) !== Math.sign(areal(B))) B = [...B].reverse();
+  let best = 0, bestSum = Infinity;
+  for (let k = 0; k < B.length; k++) {
+    let sum = 0;
+    // Hvert åttende punkt holder for å finne riktig rotasjon, og er 8x raskere
+    for (let i = 0; i < A.length; i += 8) {
+      const b = B[(i + k) % B.length];
+      sum += (A[i][0] - b[0]) ** 2 + (A[i][1] - b[1]) ** 2;
+    }
+    if (sum < bestSum) { bestSum = sum; best = k; }
+  }
+  return B.map((_, i) => B[(i + best) % B.length]);
+}
+
+function morfRing(A, B, u) {
+  return A.map((a, i) => [a[0] + (B[i][0] - a[0]) * u, a[1] + (B[i][1] - a[1]) * u]);
+}
+
+const sti = r => "M" + r.map(q => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join("L") + "Z";
+
 // ---------------------------------------------------------------- scenene
 
 /**
@@ -145,9 +218,9 @@ function scene1(p, sek) {
  * to kommuner har ulik form og ulikt rutenett — men tallene kan, og det er
  * den bevegelsen som binder de to plakatene sammen.
  */
-const KART_LAG = p => ["sjo", "nabogrenser", "land", ...p.bånd.map((_, i) => `band${i}`),
-  "omradegrenser", "omriss"];
-const ETIKETT_LAG = ["omradenavn", "nabonavn", "tittel-navn", "graf-omrader", "forklaring"];
+const BAKGRUNN_LAG = ["sjo", "nabogrenser"];
+const FYLL_LAG = p => ["land", ...p.bånd.map((_, i) => `band${i}`), "omradegrenser"];
+const ETIKETT_LAG = ["omradenavn", "nabonavn", "tittel-navn", "forklaring"];
 const MORF_LAG = ["graf-folketall", "graf-pyramide", "tittel-tall"];
 
 const samle = (p, navn, o) => synlig(navn.map(n => p.lag[n] || "").join(""), o);
@@ -155,22 +228,49 @@ const samle = (p, navn, o) => synlig(navn.map(n => p.lag[n] || "").join(""), o);
 function morf(A, B, morfSek, holdSek) {
   const nM = Math.round(morfSek * FPS), nH = Math.round(holdSek * FPS);
   const rammer = [];
+  // Hovedringene pares opp én gang, ikke per rute
+  const rA = jevn(hovedring(A), N_PUNKT);
+  const rB = parre(rA, jevn(hovedring(B), N_PUNKT));
+
   for (let i = 0; i < nM; i++) {
     const u = i / (nM - 1);
-    const kart = mykt(klem((u - 0.22) / 0.42));      // fase 2
-    const utEtikett = 1 - mykt(klem(u / 0.26));      // fase 1
-    const innEtikett = mykt(klem((u - 0.68) / 0.32));// fase 3
-    const tall = mykt(u);
+    const flate = mykt(klem((u - 0.18) / 0.5));       // fyllet veksler
+    const utEtikett = 1 - mykt(klem(u / 0.24));
+    const innEtikett = mykt(klem((u - 0.7) / 0.3));
+    const grense = mykt(u);                            // grensa gjennom hele
+    const ring = morfRing(rA, rB, grense);
 
     let s = "";
-    s += samle(A, KART_LAG(A), 1 - kart);
-    s += samle(B, KART_LAG(B), kart);
+    s += samle(A, BAKGRUNN_LAG, 1 - flate);
+    s += samle(B, BAKGRUNN_LAG, flate);
+    // Den morfende formen fylles med landfarge FØR de to kommunenes egne
+    // flater legges oppå. Uten dette er formen tom innvendig midtveis, fordi
+    // hver kommunes bånd bare dekker der den selv ligger, og da leses den som
+    // et omriss over sjø i stedet for som land.
+    // Flatene klippes til den morfende formen. Uten det stikker Oslos tette
+    // bånd utenfor grensa så snart formen har begynt å trekke seg bort, og
+    // det leses som at fyllet renner ut av kommunen.
+    const d = sti(ring);
+    s += `<clipPath id="mk"><path d="${d}"/></clipPath>`;
+    s += `<path d="${d}" fill="${LAND}"/>`;
+    s += `<g clip-path="url(#mk)">`;
+    s += samle(A, FYLL_LAG(A), 1 - flate);
+    s += samle(B, FYLL_LAG(B), flate);
+    s += `</g>`;
+    // Grensa er det blikket følger. Øyer og holmer kan ikke pares opp — Oslo
+    // har 12 ringer, Karmøy over hundre — så de tones med fyllet, mens
+    // hovedformen glir.
+    s += `<path d="${d}" fill="none" stroke="${INK}" stroke-width="1.3" ` +
+      `stroke-linejoin="round" stroke-linecap="round"/>`;
     s += samle(A, ETIKETT_LAG, utEtikett);
     s += samle(B, ETIKETT_LAG, innEtikett);
-    // De tre lagene som faktisk kan interpoleres, regnet om for hver rute
-    const mellom = deler(blandKommune(A.d, B.d, tall));
+    // Stolpegrafen ligger i båndet nederst, langt fra kartet, og trenger ikke
+    // vente på det. Den bytter raskt, så det ikke står et hull der i et sekund.
+    s += samle(A, ["graf-omrader"], 1 - mykt(klem((u - 0.3) / 0.14)));
+    s += samle(B, ["graf-omrader"], mykt(klem((u - 0.48) / 0.16)));
+    const mellom = deler(blandKommune(A.d, B.d, mykt(u)));
     for (const n of MORF_LAG) s += mellom.lag[n] || "";
-    s += A.lag.fot;                                   // kildelinjene er like
+    s += A.lag.fot;
     rammer.push(ramme(A.defs + B.defs + mellom.defs, s));
   }
   const stille = ramme(B.defs, helPlakat(B, 1));
@@ -224,9 +324,9 @@ function main() {
   console.log("kommuner:", deltakere.map(p => `${p.d.navn} (${p.bånd.length} bånd)`).join(", "));
 
   const scener = [
-    ["1-oppbygging", scene1(deltakere[0], 9.5)],
-    ["2-morf", morf(deltakere[0], deltakere[1], 1.8, 3.2)],
-    ["3-morf", morf(deltakere[1], deltakere[2], 1.8, 3.2)],
+    ["1-oppbygging", scene1(deltakere[0], 14)],
+    ["2-morf", morf(deltakere[0], deltakere[1], 2.6, 3.4)],
+    ["3-morf", morf(deltakere[1], deltakere[2], 2.6, 3.4)],
     ["4-payoff", payoff(deltakere[2], 5.5)],
   ];
   let sum = 0;

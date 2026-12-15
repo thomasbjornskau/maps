@@ -162,7 +162,7 @@ plakat — det treffer bare Oslo, som har 17 bydeler.
 
 ## Animasjonsfilmen
 
-`build/kommuneplakat-film.mp4` er en 25 sekunders film i samme format som
+`build/kommuneplakat-film.mp4` er en 31 sekunders film i samme format som
 plakaten, 1080 × 1512, til sosiale medier. Plakaten bygges opp lag for lag,
 morfes til to andre kommuner og ender med en payoff.
 
@@ -177,17 +177,31 @@ videre — og filmen tenner og slukker dem. Det betyr at filmen ikke kan komme i
 utakt med plakaten: rettes en farge eller en etikett, følger filmen etter. Lag-
 markørene er SVG-kommentarer og endrer ingenting i den vanlige plakaten.
 
-**Morfingen er to ting samtidig.** Kartlagene krysstones — to kommuner har ulik
-form og ulikt rutenett, og å interpolere mellom dem ville vært å dikte en
-kommune som ikke finnes. Grafene interpoleres derimot i tallene: pyramiden
-endrer form fordi alderssammensetningen faktisk endrer seg, og folketallet
-teller seg fra den ene kommunen til den andre. Mellomverdiene er ikke
-statistikk, men de står på skjermen i under et sekund og leses som bevegelse,
-ikke som tall.
+**Grensa morfes på ekte.** Kommunens største ring hentes ut, projiseres til
+arkets millimeter, og resamples til 220 jevnt fordelte punkter. De to ringene
+pares så opp: motsatt omløpsretning snus, og startpunktet roteres til det som
+gir minst samlet avstand. Uten den oppretting vrir formen seg om seg selv i
+stedet for å gli. Deretter interpoleres punkt for punkt.
 
-Overgangen går i tre faser — etikettene ut, kartet over, etikettene inn. Et
-første forsøk krysstonet alt samtidig, og da lå to sett nabonavn, to
-tegnforklaringer og to delområdegrafer oppå hverandre i et helt sekund.
+Bare hovedringen morfes. Øyer og holmer kan ikke pares opp meningsfullt — Oslo
+har 12 ringer i omrisset, Karmøy over hundre — så de tones med fyllet, mens
+hovedformen glir. Flatene klippes til den morfende formen, ellers stikker Oslos
+tette bånd utenfor grensa så snart formen trekker seg bort, og det leses som at
+fyllet renner ut av kommunen. Formen fylles med landfarge først, så den ikke
+står tom innvendig midtveis.
+
+**Tetthetsflatene krysstones derimot.** To kommuner har ulikt rutenett, og å
+interpolere mellom dem ville vært å dikte befolkning som ikke finnes.
+
+**Grafene interpoleres i tallene.** Pyramiden endrer form fordi
+alderssammensetningen faktisk endrer seg, og folketallet teller seg fra den ene
+kommunen til den andre. Mellomverdiene er ikke statistikk, men de står på
+skjermen i under et sekund og leses som bevegelse, ikke som tall.
+
+Etikettene går ut før overgangen og inn etter den. Et første forsøk krysstonet
+alt samtidig, og da lå to sett nabonavn, to tegnforklaringer og to
+områdegrafer oppå hverandre i et helt sekund. Stolpegrafen bytter raskere enn
+resten: den ligger i båndet nederst, langt fra kartet, og trenger ikke vente.
 
 Kommunene velges øverst i `anim.mjs`. Nå er det Oslo, Karmøy og Alta: tett by,
 øykommune, vidstrakt nord. Folketallet faller fra 728 714 til 22 074 mens
