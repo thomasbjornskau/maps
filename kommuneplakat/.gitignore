@@ -1,0 +1,6 @@
+build/input/*
+!build/input/LES_MEG.txt
+build/work/
+build/svg/
+node_modules/
+__pycache__/

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kommuneplakat · Der folk bor</title>
+<meta name="description" content="Lag en plakat i 50 × 70 cm over din kommune: bosatte på SSBs rutenett, befolkningspyramide, folketall siden 1951 og nabokommuner. Last ned som SVG.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗺️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topp">
+  <div>
+    <h1>Kommuneplakat</h1>
+    <p class="und">Bosatte på SSBs rutenett, i 50 × 70 cm</p>
+  </div>
+  <div class="velg">
+    <label for="sok" class="skjult">Søk etter kommune</label>
+    <input id="sok" type="search" placeholder="Søk etter kommune …" autocomplete="off" spellcheck="false">
+    <label for="kommune" class="skjult">Kommune</label>
+    <select id="kommune" size="1"></select>
+  </div>
+</header>
+
+<main>
+  <section class="ark" aria-label="Forhåndsvisning">
+    <div id="plakat" class="plakat"><p class="laster">Velg en kommune.</p></div>
+  </section>
+
+  <aside class="panel">
+    <div class="kort" id="fakta" hidden></div>
+
+    <div class="kort">
+      <h2>Vis på plakaten</h2>
+      <label class="bryter"><input type="checkbox" id="swDel" checked> Delområder<small>Navn og grenser der kommunen har mer enn ett</small></label>
+      <label class="bryter"><input type="checkbox" id="swNab" checked> Nabokommuner<small>Annet fylke merkes med stiplet strek og fylkesnavn</small></label>
+    </div>
+
+    <div class="kort">
+      <h2>Tetthetsflaten</h2>
+      <label class="skyv" for="sigma">Glatting <output id="sigmaUt">320 m</output></label>
+      <input type="range" id="sigma" min="120" max="700" step="20" value="320">
+      <p class="note">Rutene er 250 × 250 m. Glattingen er en tegnemåte, ikke en finere oppløsning — den legger ikke til informasjon dataene ikke har.</p>
+    </div>
+
+    <div class="kort">
+      <h2>Last ned</h2>
+      <button id="lastSvg" class="knapp" disabled>Last ned SVG-plakat</button>
+      <p class="note">SVG i 500 × 700 mm, altså 50 × 70 cm i trykk. Teksten bruker Open Sans. Skal plakaten til trykkeri, be om at skriften legges ved eller gjøres om til kurver.</p>
+    </div>
+
+    <div class="kort">
+      <h2>Kilder</h2>
+      <ul class="kilder">
+        <li>Bosatte på rutenett 250 m, 1. januar 2025. SSB, NLOD.</li>
+        <li>Alder og kjønn: SSB, tabell 07459. Sist oppdatert 25.02.2026.</li>
+        <li>Folketall 1951–2026: SSB, tabell 06913, sammenslåtte tidsserier for kommuneinndelingen 2024. Sist oppdatert 15.04.2026.</li>
+        <li>Kommunegrenser: Kartverket, 2024, klippet mot kystlinjen. Delområder: SSB, Klass 1.</li>
+      </ul>
+      <p class="note">Kartet viser 2025-tall på 2024-grenser. Summen av ruter i en kommune kan avvike noe fra folketallet, fordi rutene gjelder et annet år og ikke alle bosatte lar seg stedfeste.</p>
+    </div>
+  </aside>
+</main>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

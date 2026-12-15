@@ -1,0 +1,16 @@
+Kildefiler til kommuneplakaten. Mappa committes ikke (se .gitignore).
+
+Hentes automatisk med  bash build/00_hent.sh :
+  folketall.csv         SSB tabell 06913, folkemengde 1951– , sammenslåtte tidsserier
+  pyramide2026.csv      SSB tabell 07459, alder og kjønn per kommune
+  klass_gk.json         SSB Klass 1, grunnkretser og delområder med navn
+  kom_L.geojson         Kommunegrenser klippet mot kystlinjen (robhop/fylker-og-kommuner)
+
+Lastes ned manuelt og pakkes ut her:
+  *befolkning_250m_ÅÅÅÅ.csv                          kart.ssb.no → Befolkning på rutenett 250 m
+  Basisdata_0000_Norge_25833_Kommuner_GeoJSON        Geonorge → Administrative enheter, kommuner
+  Basisdata_0000_Norge_25833_Grunnkretser_GeoJSON    Geonorge → Statistiske enheter, grunnkretser
+
+Kartverket-kommunefila brukes bare til naboskap: den går ut til territorialgrensen,
+så kommuner som møtes over en fjord blir regnet som naboer. Selve omrisset som
+tegnes, er den kystklippede kom_L.geojson.
