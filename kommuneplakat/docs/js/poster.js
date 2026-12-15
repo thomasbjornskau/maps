@@ -21,7 +21,7 @@
 
 import { tetthetsflate, forenkleRing, TERSKLER } from "./density.js";
 import {
-  pyramide, folketall, delomrader, tetthetsforklaring,
+  pyramide, folketall, omradegraf, tetthetsforklaring,
   F, T, HODE_H, tall, palett, STANDARDPALETT, forklaringBredde,
 } from "./charts.js";
 import { logo, LOGO_BREDDE, LOGO_HOYDE } from "./logo.js";
@@ -210,7 +210,7 @@ function velgLayout(bw, bh) {
  * til aldersgruppene.
  */
 function grafbokser(layout, harDel) {
-  const navn = harDel ? ["folketall", "pyramide", "delomrader"] : ["folketall", "pyramide"];
+  const navn = harDel ? ["folketall", "pyramide", "omrader"] : ["folketall", "pyramide"];
   const bunn = ARK.h - ARK.marg - FOT;
   const bokser = {};
   if (layout === "bunn") {
@@ -236,7 +236,7 @@ function grafbokser(layout, harDel) {
 }
 
 export function byggPlakat(d, valg = {}) {
-  const visDelomrader = valg.delomrader ?? true;
+  const visOmrader = valg.omrader ?? true;
   const visNaboer = valg.naboer ?? true;
   const visSjo = valg.sjo ?? true;
   const P = palett(valg.palett ?? STANDARDPALETT);
@@ -284,7 +284,7 @@ export function byggPlakat(d, valg = {}) {
 
   // --- Grafene og tegnforklaringen
   const bel = belegning(d.omriss, bandSti.slice(-2).map(b => b.ringer), pt);
-  const harDel = visDelomrader && (d.delomrader || []).filter(x => x.bosatte > 0).length >= 3;
+  const harDel = visOmrader && (d.omrader || []).filter(x => x.bosatte > 0).length >= 3;
   const bokser = grafbokser(layout, harDel);
   // Tegnforklaringen hører til kartet og står rett under tittelen, likt på
   // alle 357, i stedet for å flyte dit det tilfeldigvis er ledig.
@@ -340,10 +340,10 @@ export function byggPlakat(d, valg = {}) {
     ut += LAG(`band${i}`) + kartG +
       `<path d="${b.sti}" fill="${P.skala[Math.min(b.nivå, P.skala.length - 1)]}" fill-rule="evenodd"/></g></g>`;
   });
-  ut += LAG("delomradegrenser");
-  if (visDelomrader && d.delomrader?.length) {
+  ut += LAG("omradegrenser");
+  if (visOmrader && d.omrader?.length) {
     ut += kartG;
-    for (const o of d.delomrader) {
+    for (const o of d.omrader) {
       ut += `<path d="${o.ring.map(r => ringTilSti(r, pt)).join(" ")}" fill="none" stroke="#ffffff" stroke-width="0.6" opacity="0.6" fill-rule="evenodd"/>`;
     }
     ut += `</g></g>`;
@@ -365,27 +365,27 @@ export function byggPlakat(d, valg = {}) {
   const dekkes = (x, y, w, h) => paneler.some(t =>
     x < t.x + t.w && x + w > t.x && y < t.y + t.h && y + h > t.y);
 
-  ut += LAG("delomradenavn");
+  ut += LAG("omradenavn");
   // Delområdenavn inne i kommunen. Boksene tas vare på, så nabonavnene
   // utenfor grensa kan styre unna dem — de to møtes nær grensa.
-  const delBokser = [];
-  const droppet = { naboer: 0, delomrader: 0, innover: 0 };
-  if (visDelomrader) {
+  const omrBokser = [];
+  const droppet = { naboer: 0, omrader: 0, innover: 0 };
+  if (visOmrader) {
     const satt = [];
-    for (const o of (d.delomrader || [])) {
+    for (const o of (d.omrader || [])) {
       const [x, y] = pt([o.x, o.y]);
-      const b = bredde(o.navn, T.delomradeKart) + 3;
-      if (dekkes(x - b / 2, y - T.delomradeKart * 0.8, b, T.delomradeKart * 1.1) ||
-        satt.some(t => Math.abs(t.x - x) < (t.b + b) / 2 && Math.abs(t.y - y) < T.delomradeKart * 1.6)) {
-        droppet.delomrader++; continue;
+      const b = bredde(o.navn, T.omradeKart) + 3;
+      if (dekkes(x - b / 2, y - T.omradeKart * 0.8, b, T.omradeKart * 1.1) ||
+        satt.some(t => Math.abs(t.x - x) < (t.b + b) / 2 && Math.abs(t.y - y) < T.omradeKart * 1.6)) {
+        droppet.omrader++; continue;
       }
       satt.push({ x, y, b });
-      delBokser.push({ x: x - b / 2, y: y - T.delomradeKart * 0.78, w: b, h: T.delomradeKart * 1.1 });
+      omrBokser.push({ x: x - b / 2, y: y - T.omradeKart * 0.78, w: b, h: T.omradeKart * 1.1 });
       // Mørkt bånd under navnet krever lys tekst, ellers forsvinner det.
       // Hvor grensen går avhenger av paletten: se lysFra i charts.js.
       const mørkt = P.lysFra < flate.terskler.length &&
         flate.verdi(o.x, o.y) >= flate.terskler[P.lysFra];
-      const attr = `x="${r1(x)}" y="${r1(y)}" font-size="${T.delomradeKart}" font-weight="600" text-anchor="middle"`;
+      const attr = `x="${r1(x)}" y="${r1(y)}" font-size="${T.omradeKart}" font-weight="600" text-anchor="middle"`;
       ut += medGlorie(attr, esc(o.navn), mørkt ? "#ffffff" : F.ink,
         mørkt ? P.halo : "#ffffff", 2.2);
     }
@@ -395,7 +395,7 @@ export function byggPlakat(d, valg = {}) {
   // Nabokommuner utenfor grensa. Annet fylke merkes med strek og fylkesnavn,
   // ikke med farge alene.
   if (visNaboer) {
-    const satt = [...delBokser.map(b => ({ x: b.x, y: b.y, b: b.w, h: b.h }))];
+    const satt = [...omrBokser.map(b => ({ x: b.x, y: b.y, b: b.w, h: b.h }))];
     // Midten av kommunen, til å klippe ankerpunkt som faller utenfor arket
     const [mx, my] = pt([bw / 2, bh / 2]);
     const trygg = { x0: ARK.marg + 4, y0: ARK.marg + 4, x1: ARK.b - ARK.marg - 4, y1: ARK.h - ARK.marg - FOT - 4 };
@@ -522,8 +522,8 @@ export function byggPlakat(d, valg = {}) {
   };
   ut += LAG("graf-folketall") + g("folketall", bokser.folketall && folketall(d, bokser.folketall, P));
   ut += LAG("graf-pyramide") + g("pyramide", bokser.pyramide && pyramide({ ...d, aarPyramide: valg.aarPyramide ?? 2026 }, bokser.pyramide, P));
-  ut += LAG("graf-delomrader");
-  if (harDel) ut += g("delomrader", bokser.delomrader && delomrader(d, bokser.delomrader, P));
+  ut += LAG("graf-omrader");
+  if (harDel) ut += g("omrader", bokser.omrader && omradegraf(d, bokser.omrader, P));
   ut += LAG("forklaring") + g("forklaring", bokser.forklaring && tetthetsforklaring(flate.terskler, bokser.forklaring, P), 7);
 
   ut += LAG("fot");
@@ -533,7 +533,11 @@ export function byggPlakat(d, valg = {}) {
     "Kart: bosatte på SSBs rutenett 250 m, 1. januar 2025 (NLOD).",
     "Alder og kjønn: SSB, tabell 07459. Sist oppdatert 25.02.2026.",
     "Folketall: SSB, tabell 06913, sammenslåtte tidsserier for kommuneinndelingen 2024. Sist oppdatert 15.04.2026.",
-    "Grenser og sjø: Kartverket, kommuneinndelingen 2024. Delområder: SSB, Klass 1. Fargeskala: ColorBrewer.",
+    "Grenser og sjø: Kartverket, kommuneinndelingen 2024. " +
+    (d.inndeling === "bydel"
+      ? "Bydeler: SSB, Klass 103, koblet til grunnkretser via korrespondanse 2815. "
+      : "Delområder: SSB, Klass 1. ") +
+    "Fargeskala: ColorBrewer.",
   ];
   kilder.forEach((k, i) => {
     ut += `<text x="${ARK.marg}" y="${r1(fot - (kilder.length - 1 - i) * T.kilde * 1.4)}" font-size="${T.kilde}" fill="${F.ink2}">${esc(k)}</text>`;

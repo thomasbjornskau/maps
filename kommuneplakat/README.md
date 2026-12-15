@@ -30,7 +30,7 @@ docs/                       ← nettstedet (GitHub Pages peker hit)
 build/                      ← byggeskript, publiseres ikke
 ├── 00_hent.sh              henter det som kan hentes automatisk
 ├── felles.py               plakatens utsnitt og generalisering, delt av stegene
-├── 01_geo.py               omriss, naboskap, nabogrenser, sjø, delområder
+├── 01_geo.py               omriss, naboskap, nabogrenser, sjø, bydel/delområde
 ├── 02_pakker.py            én datapakke per kommune
 ├── 03_font.py              Open Sans → faste snitt, nedkortet, base64
 ├── anim.mjs                lager rutene til animasjonsfilmen
@@ -135,10 +135,30 @@ like lange på papiret uansett kommunestørrelse. De deler omlandet i én sektor
 nabo, så hvert nabonavn hører til et sted. 93 prosent av nabonavnene får plass;
 resten faller bort der grafene og andre navn tar plassen.
 
-**Delområder** er grunnkretser slått sammen på de seks første sifrene i
-grunnkretsnummeret, med navn fra Klass 1. De rangeres på folketall, ikke areal:
-i en by er alle delområder små mot kommunens areal, men det er folketallet som
-bærer en plakat. Høyst 15 navn per plakat.
+**Bydel der den finnes, ellers delområde.** Oslo, Bergen, Stavanger og
+Trondheim har bydeler, og det er dem folk bruker. De 353 andre kommunene får
+delområder: grunnkretser slått sammen på de seks første sifrene i
+grunnkretsnummeret, med navn fra Klass 1.
+
+Bydel kan ikke utledes av grunnkretsnummeret. Koden `030101` er delområdet
+«Sentrum 1» i Klass 1 og bydelen «Gamle Oslo» i Klass 103 — samme seks sifre,
+to ulike inndelinger. Koblingen hentes fra SSBs korrespondansetabell 2815,
+*Bydelsinndeling 2020 – Delområde- og grunnkretsinndeling 2026*, som er samme
+grunnkretsversjon som brukes ellers. Alle 1 669 grunnkretsene i de fire byene
+er dekket, uten hull, og summen av bosatte per bydel er eksakt lik kommunens
+egen rutesum.
+
+Grunnen til at det ble gjort om: delområdene i de fire byene er analyseenheter
+navngitt etter ett sted inne i seg, men de dekker langt mer. Delområdet
+«Fossum» i Oslo har 34 000 bosatte over 8,3 km²; det Fossum folk mener, er et
+hjørne av det. Og tre av Oslos største delområder — Bjerke, Grorud, Østensjø —
+deler navn med en bydel uten å ha samme grenser. Den forvekslingen er den
+farligste, for den ser riktig ut. Nå står det Grünerløkka, Gamle Oslo og
+Frogner i stedet, med tall som kjennes igjen.
+
+Områdene rangeres på folketall, ikke areal: i en by er alle områder små mot
+kommunens areal, men det er folketallet som bærer en plakat. Høyst 15 navn per
+plakat — det treffer bare Oslo, som har 17 bydeler.
 
 ## Animasjonsfilmen
 
@@ -179,10 +199,7 @@ arealet går fra 454 til 3 855 km².
   bare totalbefolkning på det nivået. Det organiske uttrykket kommer av glattingen.
 - **Kartet viser 2025-tall på 2024-grenser.** Summen av ruter i en kommune ligger
   omtrent 2 prosent under folketallet for 2026, mest fordi årgangene er ulike.
-- **Bydeler er ikke med.** Oslo, Bergen, Stavanger og Trondheim har en egen
-  bydelsinndeling (Klass 103) som ikke kan utledes av grunnkretsnummeret — kodene
-  kolliderer med delområdekodene uten å bety det samme. Plakaten bruker delområder.
-- **105 kommuner har bare ett delområde** og får derfor ingen delområdenavn.
+- **105 kommuner har bare ett delområde** og får derfor ingen områdenavn.
 - **Folketallsserien har hull og brudd.** SSBs aggregering bakdaterer ikke en
   kommune som er satt sammen av DELER av en oppdelt kommune — en sum krever hele
   kommuner. 17 kommuner får derfor ingen tall før sammenslåingen: Narvik og
@@ -205,7 +222,8 @@ arealet går fra 454 til 3 855 km².
   bygd inn, så den er det som bør sendes til trykkeriet.
 - **Noen delområdenavn er arvegods.** Alta har delområder som heter «Tidligere
   Talvik Kommune Øst». Det er det offisielle navnet i Klass 1, og plakaten
-  gjengir det som det står heller enn å finne på noe penere.
+  gjengir det som det står heller enn å finne på noe penere. De fire største
+  byene slipper unna dette fordi de bruker bydel.
 - Layouten er sett over for et utvalg kommuner, ikke alle 357, men `qa_alle.mjs`
   teller grafer og navn som ikke fikk plass, for alle 357 i alle tre palettene.
 
@@ -217,6 +235,7 @@ arealet går fra 454 til 3 855 km².
 | Alder og kjønn 2026 | SSB, tabell 07459 (25.02.2026) | CC BY 4.0 |
 | Folketall 1951–2026 | SSB, tabell 06913, sammenslåtte tidsserier for kommuneinndelingen 2024 (15.04.2026) | CC BY 4.0 |
 | Grunnkretser og delområder | SSB, Klass 1; Geonorge | CC BY 4.0 |
+| Bydeler (Oslo, Bergen, Stavanger, Trondheim) | SSB, Klass 103 via korrespondanse 2815 | CC BY 4.0 |
 | Kommunegrenser | Kartverket via Geonorge og robhop/fylker-og-kommuner | CC BY 4.0 |
 | Kommunehistorikk (seriebrudd) | SSB, Klass 131 | CC BY 4.0 |
 | Fargeskalaer | ColorBrewer, Cynthia Brewer og Mark Harrower, Pennsylvania State University | Apache 2.0 |

@@ -31,7 +31,7 @@ function fyllListe(filter = "") {
 
 function valg() {
   return {
-    delomrader: $("#swDel").checked,
+    omrader: $("#swDel").checked,
     naboer: $("#swNab").checked,
     sjo: $("#swSjo").checked,
     sigma: +$("#sigma").value,
@@ -95,7 +95,7 @@ function fakta() {
       <div><dt>Høyest</dt><dd>${tall(topp)} <span class="sv">i ${toppÅr}</span></dd></div>
       <div><dt>Areal</dt><dd>${tall(data.areal)} km²</dd></div>
       <div><dt>Bebodde ruter</dt><dd>${tall(data.rutenett.filter(r => r[2] > 0).length)}</dd></div>
-      <div><dt>Delområder</dt><dd>${data.delomrader.length || "–"}</dd></div>
+      <div><dt>${data.inndeling === "bydel" ? "Bydeler" : "Delområder"}</dt><dd>${data.omrader.length || "–"}</dd></div>
     </dl>`;
 }
 

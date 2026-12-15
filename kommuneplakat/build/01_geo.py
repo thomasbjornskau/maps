@@ -171,31 +171,63 @@ def sjo(sea, land):
     return ut
 
 
-def delomrader(land):
-    """Delområder: grunnkretser slått sammen på de seks første sifrene,
-    klippet mot det kystklippede kommuneomrisset."""
+def inndeling(land):
+    """Kommunens indre inndeling: bydel der den finnes, ellers delområde.
+
+    Oslo, Bergen, Stavanger og Trondheim har bydeler, og det er dem folk
+    bruker. Delområdene i de fire byene er noe annet: analyseenheter som er
+    navngitt etter ett sted inne i seg, men dekker langt mer. Delområdet
+    «Fossum» i Oslo har 34 000 bosatte over 8 km²; det Fossum folk mener, er
+    et hjørne av det. Tre av Oslos største delområder deler i tillegg navn med
+    en bydel uten å være den — delområdet Bjerke har andre grenser enn bydel
+    Bjerke. Det er den forvekslingen som er farligst, for den ser riktig ut.
+
+    Bydel kan ikke utledes av grunnkretsnummeret: koden 030101 er delområdet
+    «Sentrum 1» i Klass 1 og bydelen «Gamle Oslo» i Klass 103. Koblingen
+    hentes derfor fra SSBs korrespondansetabell mellom de to.
+
+    Returnerer (flater, navn, nivå) der nivå er «bydel» eller «delområde».
+    """
     p = next(RAW.glob("**/Basisdata_*Grunnkrets_GeoJSON.geojson"), None)
     if p is None:
         raise SystemExit(f"Fant ingen grunnkretsfil i {RAW}")
     g = gpd.read_file(p, engine="pyogrio", columns=["grunnkretsnummer", "kommunenummer"])
     g["gk"] = g.grunnkretsnummer.astype(str).str.zfill(8)
-    g["do"] = g.gk.str[:6]
     g["knr"] = g.gk.str[:4]
-    out = {}
+
+    korr = json.load(open(RAW / "klass_bydel.json", encoding="utf-8"))["correspondenceMaps"]
+    gk_bydel = {x["targetCode"]: (x["sourceCode"], x["sourceName"].strip()) for x in korr}
+    bykommuner = {k[:4] for k in gk_bydel}
+
+    klass = json.load(open(RAW / "klass_gk.json", encoding="utf-8"))["codes"]
+    do_navn = {c["code"][:6]: c["name"].strip() for c in klass if str(c.get("level")) == "1"}
+
+    flater, navn, nivå = {}, {}, {}
     for knr, part in g.groupby("knr"):
         if knr not in land:
             continue
+        bydel = knr in bykommuner
+        # Grunnkretser uten kobling ville forsvunnet stille; de skal fanges
+        if bydel:
+            mangler = [k for k in part.gk if k not in gk_bydel]
+            if mangler:
+                raise SystemExit(f"{knr}: {len(mangler)} grunnkretser uten bydel, f.eks. {mangler[:3]}")
+        part = part.assign(omr=[gk_bydel[k][0] if bydel else k[:6] for k in part.gk])
+
         clip = land[knr]
-        areas = {}
-        for do, sub in part.groupby("do"):
+        deler = {}
+        for kode, sub in part.groupby("omr"):
             geo = shapely.make_valid(unary_union(list(sub.geometry)))
             geo = shapely.make_valid(geo.intersection(clip))
             if geo.is_empty or geo.area < 1000:
                 continue
-            areas[do] = geo
-        if len(areas) > 1:
-            out[knr] = areas
-    return out
+            deler[kode] = geo
+        if len(deler) > 1:
+            flater[knr] = deler
+            nivå[knr] = "bydel" if bydel else "delområde"
+            for kode, sub in part.groupby("omr"):
+                navn[kode] = gk_bydel[sub.gk.iloc[0]][1] if bydel else do_navn.get(kode, kode)
+    return flater, navn, nivå
 
 
 def main():
@@ -224,14 +256,18 @@ def main():
     har = sum(1 for v in sj.values() if v is not None and not v.is_empty)
     print(f"    {har} kommuner har sjø i utsnittet")
 
-    print("6/6 delområder …", flush=True)
-    do = delomrader(land)
-    print(f"    {len(do)} kommuner har mer enn ett delområde; "
-          f"{sum(len(v) for v in do.values())} delområder i alt")
+    print("6/6 bydeler og delområder …", flush=True)
+    do, do_navn, do_nivå = inndeling(land)
+    byer = [k for k, v in do_nivå.items() if v == "bydel"]
+    print(f"    {len(do)} kommuner har mer enn ett område; "
+          f"{sum(len(v) for v in do.values())} områder i alt")
+    print(f"    {len(byer)} av dem bruker bydel: " +
+          ", ".join(f"{k} ({len(do[k])})" for k in sorted(byer)))
 
     with open(OUT / "geo.pkl", "wb") as fh:
         pickle.dump({"land": land, "naboer": nb, "nabogrenser": ng, "sjo": sj,
-                     "delomrader": do, "fylkesnavn": FYLKESNAVN}, fh)
+                     "omrader": do, "omradenavn": do_navn, "omradenivaa": do_nivå,
+                     "fylkesnavn": FYLKESNAVN}, fh)
     print("skrev work/geo.pkl")
 
 

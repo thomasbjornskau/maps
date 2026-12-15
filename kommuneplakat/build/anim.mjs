@@ -86,9 +86,9 @@ function ramme(defs, innhold) {
 function helPlakat(p, o, utenom = []) {
   if (o <= 0.004) return "";
   const navn = ["sjo", "nabogrenser", "land", ...p.bånd.map((_, i) => `band${i}`),
-    "delomradegrenser", "omriss", "delomradenavn", "nabonavn",
+    "omradegrenser", "omriss", "omradenavn", "nabonavn",
     "tittel-navn", "tittel-tall", "graf-folketall", "graf-pyramide",
-    "graf-delomrader", "forklaring", "fot"];
+    "graf-omrader", "forklaring", "fot"];
   const svg = navn.filter(n => !utenom.includes(n)).map(n => p.lag[n] || "").join("");
   return synlig(svg, o);
 }
@@ -122,7 +122,7 @@ function scene1(p, sek) {
     s += synlig(p.lag.forklaring, trinn(t, etterBånd + 1.3, 0.4));
     s += synlig(p.lag["graf-folketall"], trinn(t, etterBånd + 1.6, 0.45));
     s += synlig(p.lag["graf-pyramide"], trinn(t, etterBånd + 1.85, 0.45));
-    s += synlig(p.lag["graf-delomrader"], trinn(t, etterBånd + 2.1, 0.45));
+    s += synlig(p.lag["graf-omrader"], trinn(t, etterBånd + 2.1, 0.45));
     s += synlig(p.lag.fot, trinn(t, etterBånd + 2.4, 0.5));
     rammer.push(ramme(p.defs, s));
   }
@@ -134,7 +134,7 @@ function scene1(p, sek) {
  *
  * Overgangen går i tre faser i stedet for én samlet krysstoning. Prøvde jeg
  * alt på én gang, lå to sett nabonavn, to tegnforklaringer og to
- * delområdegrafer oppå hverandre i et helt sekund, og bildet ble grøt.
+ * områdegrafer oppå hverandre i et helt sekund, og bildet ble grøt.
  *
  *   1. Etikettene til den gamle kommunen går ut.
  *   2. Kartet krysstones.
@@ -146,8 +146,8 @@ function scene1(p, sek) {
  * den bevegelsen som binder de to plakatene sammen.
  */
 const KART_LAG = p => ["sjo", "nabogrenser", "land", ...p.bånd.map((_, i) => `band${i}`),
-  "delomradegrenser", "omriss"];
-const ETIKETT_LAG = ["delomradenavn", "nabonavn", "tittel-navn", "graf-delomrader", "forklaring"];
+  "omradegrenser", "omriss"];
+const ETIKETT_LAG = ["omradenavn", "nabonavn", "tittel-navn", "graf-omrader", "forklaring"];
 const MORF_LAG = ["graf-folketall", "graf-pyramide", "tittel-tall"];
 
 const samle = (p, navn, o) => synlig(navn.map(n => p.lag[n] || "").join(""), o);
