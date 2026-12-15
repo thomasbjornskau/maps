@@ -95,7 +95,9 @@ og testet for klasseinndelte kartflater — jevne trinn i lyshet, kontrollert mo
 fargeblindhet. `build/test_farger.py` validerer alle tre med simulering av
 protanopi, deuteranopi og tritanopi, og måler i CAM02-UCS at lysheten faller jevnt,
 at trinn med ett trinn imellom er tydelig ulike, at de to kategoriene i pyramiden
-kan skilles, og at sjøen skiller seg fra lyseste kartklasse. Kjønnene er kategorier
+kan skilles, og at sjøen skiller seg både fra lyseste kartklasse og fra det hvite
+landet. Det siste er det som binder: sjøen kan ikke gjøres særlig lysere enn
+`#cfdffa` uten at kysten slutter å lese seg. Kjønnene er kategorier
 og får hver sin kulør, ikke to trinn på samme skala. Hvor navn skifter fra mørk til
 hvit tekst regnes av fargens luminans, ikke av et fast klassenummer: trinn fire i
 grønnskalaen bærer hvit tekst, trinn fire i den rød-gule gjør det ikke.
@@ -104,12 +106,22 @@ grønnskalaen bærer hvit tekst, trinn fire i den rød-gule gjør det ikke.
 det kystklippede landet. Et rektangel malt blått under alt som ikke er norsk
 kommune ville gjort Sverige, Finland og Russland om til havområder.
 
-**Adaptiv plassering.** Kommuneformene spenner fra kompakte Oslo til Larvik på
-27 × 60 km. Kartet tegnes først og rasteriseres til et belegningsgitter der folk
-teller mer enn tomt land. Grafene settes i hjørnene, stablet mot margen: alt
-flukter, og valget står bare om hvilket hjørne. En tidligere utgave lette fritt
-over arket og fant gode plasser, men ulike for hver graf, så plakaten så tilfeldig
-ut. Tegnforklaringen har fast plass rett under tittelen, lik på alle 357.
+**Fast oppsett, valgt av kartet.** Grafene har sin egen flate og legger seg aldri
+oppå kartet. To oppsett finnes: et bånd nederst — linjegraf, pyramide, stolper, i
+den rekkefølgen — eller en kolonne til høyre. Begge prøves, og det som gir størst
+målestokk vinner. I praksis får 339 kommuner båndet nederst og 18 kolonnen; de
+atten har alle et forholdstall mellom høyde og bredde over 2,0, altså de virkelig
+avlange — Asker, Larvik, Andøy, Marker. Rekkefølgen på grafene er den samme
+overalt, så to plakater kan leses mot hverandre.
+
+To tidligere utgaver prøvde å finne ledig plass i stedet: først et fritt søk over
+arket, så en stabling i hjørnene. Begge fant plasser, men ulike for hver kommune,
+og tegnforklaringen havnet stadig oppå kartet.
+
+Tittelen ligger derimot oppå kartet, øverst til venstre. Den er ren tekst og
+trenger ingen flate — men ligger den over et tett befolket bånd, legges det en hvit
+bunn under, avgjort av belegningsgitteret. Tegnforklaringen står rett under
+tittelen, og bredden regnes av antall klasser: Larvik har fire bånd, Oslo seks.
 
 **Naboer.** Naboskapet regnes fra Kartverkets uklippede kommuneflater. Ellers hadde
 Oslo mistet Nesodden. Omrisset som tegnes, er derimot kystklippet. Nabokommuner i
