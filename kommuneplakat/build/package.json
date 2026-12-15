@@ -1,0 +1,10 @@
+{
+  "name": "kommuneplakat-build",
+  "private": true,
+  "type": "module",
+  "description": "Byggeverktøy og kontroller (kjøres ikke på nettsiden)",
+  "devDependencies": {
+    "d3-contour": "^4.0.3",
+    "d3-array": "^3.2.4"
+  }
+}
