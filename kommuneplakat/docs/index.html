@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kommuneplakat · Der folk bor</title>
-<meta name="description" content="Lag en plakat i 50 × 70 cm over din kommune: bosatte på SSBs rutenett, befolkningspyramide, folketall siden 1951 og nabokommuner. Last ned som SVG.">
+<meta name="description" content="Lag en plakat i 50 × 70 cm over din kommune: bosatte på SSBs rutenett, befolkningspyramide, folketall siden 1951 og nabokommuner. Last ned som PDF eller SVG.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗺️</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -36,7 +36,14 @@
     <div class="kort">
       <h2>Vis på plakaten</h2>
       <label class="bryter"><input type="checkbox" id="swDel" checked> Delområder<small>Navn og grenser der kommunen har mer enn ett</small></label>
-      <label class="bryter"><input type="checkbox" id="swNab" checked> Nabokommuner<small>Annet fylke merkes med stiplet strek og fylkesnavn</small></label>
+      <label class="bryter"><input type="checkbox" id="swNab" checked> Nabokommuner<small>Grensestreker mellom naboene; annet fylke merkes med stiplet strek og fylkesnavn</small></label>
+      <label class="bryter"><input type="checkbox" id="swSjo" checked> Sjø<small>Fjord og hav i svakt blått. Naboland forblir hvitt</small></label>
+    </div>
+
+    <div class="kort">
+      <h2>Farge</h2>
+      <div class="paletter" id="paletter" role="radiogroup" aria-label="Fargeskala"></div>
+      <p class="note">ColorBrewers sekvensielle skalaer. Alle tre er kontrollert med fargeblindsimulering: lysheten faller jevnt, og de to kategoriene i pyramiden kan skilles ved protanopi, deuteranopi og tritanopi.</p>
     </div>
 
     <div class="kort">
@@ -48,8 +55,10 @@
 
     <div class="kort">
       <h2>Last ned</h2>
-      <button id="lastSvg" class="knapp" disabled>Last ned SVG-plakat</button>
-      <p class="note">SVG i 500 × 700 mm, altså 50 × 70 cm i trykk. Teksten bruker Open Sans. Skal plakaten til trykkeri, be om at skriften legges ved eller gjøres om til kurver.</p>
+      <button id="lastPdf" class="knapp" disabled>Last ned PDF-plakat</button>
+      <button id="lastSvg" class="knapp knapp-sek" disabled>Last ned SVG</button>
+      <p class="note" id="lastStatus" role="status"></p>
+      <p class="note">PDF-en er 500 × 700 mm, altså 50 × 70 cm, i vektorgrafikk med Open Sans bygd inn. Det er den filen et trykkeri vil ha. SVG-en er originalen, til redigering og videre bruk.</p>
     </div>
 
     <div class="kort">
@@ -58,7 +67,9 @@
         <li>Bosatte på rutenett 250 m, 1. januar 2025. SSB, NLOD.</li>
         <li>Alder og kjønn: SSB, tabell 07459. Sist oppdatert 25.02.2026.</li>
         <li>Folketall 1951–2026: SSB, tabell 06913, sammenslåtte tidsserier for kommuneinndelingen 2024. Sist oppdatert 15.04.2026.</li>
-        <li>Kommunegrenser: Kartverket, 2024, klippet mot kystlinjen. Delområder: SSB, Klass 1.</li>
+        <li>Kommunegrenser og sjø: Kartverket, 2024. Landet er klippet mot kystlinjen; sjøen er differansen mellom kommuneflatene og landet.</li>
+        <li>Delområder: SSB, Klass 1.</li>
+        <li>Fargeskalaer: ColorBrewer (Cynthia Brewer, Mark Harrower, Pennsylvania State University). Skrift: Open Sans, SIL OFL 1.1.</li>
       </ul>
       <p class="note">Kartet viser 2025-tall på 2024-grenser. Summen av ruter i en kommune kan avvike noe fra folketallet, fordi rutene gjelder et annet år og ikke alle bosatte lar seg stedfeste.</p>
     </div>

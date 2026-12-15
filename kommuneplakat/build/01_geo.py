@@ -1,9 +1,20 @@
 """
-Steg 1: kommuneomriss, naboer og delområder, i EPSG:25833.
+Steg 1: kommuneomriss, naboer, nabogrenser, sjø og delområder, i EPSG:25833.
 
 Omrisset er kystklippet (robhop/fylker-og-kommuner, CC BY 4.0 på Kartverkets data).
 Naboskap regnes derimot fra Kartverkets uklippede kommuneflater, som går ut til
 territorialgrensen — ellers mistes naboer som bare møtes over en fjord.
+
+De to kildene brukes også til to andre ting:
+
+  * Nabogrensene — de korte strekene som deler omlandet i én sektor per nabo —
+    er de faktiske fellesgrensene mellom to av kommunens naboer, klippet til en
+    smal ring utenfor kommunen. Ekte geometri, ikke stubber på frihånd.
+
+  * Sjøen regnes som Kartverkets flater minus de kystklippede landflatene. Da
+    blir fjord og hav blått, mens Sverige, Finland og Russland forblir hvitt —
+    et rektangel malt blått under alt som ikke er norsk kommune ville gjort
+    nabolandene om til havområder.
 """
 import json, pickle, sys
 from pathlib import Path
@@ -12,6 +23,9 @@ import geopandas as gpd
 import numpy as np
 import shapely
 from shapely.ops import unary_union
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from felles import utsnitt, dropp_sma, dropp_korte
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "build" / "input"
@@ -89,6 +103,74 @@ def neighbours(sea, land):
     return res
 
 
+STUBB_MM = 16.0       # ønsket lengde på nabogrensene, målt på papiret
+SJO_MIN_MM = 1.2      # minste øy eller vannflate som tas med, målt på papiret
+
+
+def nabogrenser(sea, land, nb):
+    """Fellesgrensene mellom kommunens naboer, klippet til en ring utenfor den.
+
+    Dette er grensene mellom nabo og nabo, ikke mellom kommunen og naboen, så
+    strekene stikker utover fra grensepunktene og deler omlandet i sektorer.
+    """
+    ut = {}
+    for knr, geo in sea.items():
+        koder = [n["knr"] for n in nb.get(knr, []) if n["knr"] in sea]
+        if len(koder) < 2 or knr not in land:
+            ut[knr] = None
+            continue
+        rect, s = utsnitt(land[knr])
+        R = STUBB_MM / s                      # samme lengde på papiret uansett kommune
+        ring = geo.buffer(R).difference(geo.buffer(2.0)).intersection(rect)
+        if ring.is_empty:
+            ut[knr] = None
+            continue
+        shapely.prepare(ring)
+        deler = []
+        for i in range(len(koder)):
+            for j in range(i + 1, len(koder)):
+                felles = sea[koder[i]].intersection(sea[koder[j]])
+                if felles.is_empty or felles.length < 50:
+                    continue
+                biter = felles.intersection(ring)
+                if not biter.is_empty:
+                    deler.append(biter)
+        if not deler:
+            ut[knr] = None
+            continue
+        g = dropp_korte(shapely.line_merge(unary_union(deler)), s, 2.0)
+        g = g.simplify(0.3 / s, preserve_topology=False)
+        ut[knr] = g if not g.is_empty else None
+    return ut
+
+
+def sjo(sea, land):
+    """Sjøflatene i plakatens utsnitt: Kartverkets flater minus kystklippet land."""
+    koder = [c for c in sea if c in land]
+    tree = shapely.STRtree([sea[c] for c in koder])
+    ut = {}
+    for knr in land:
+        if knr not in sea:
+            ut[knr] = None
+            continue
+        rect, s = utsnitt(land[knr])
+        tol = max(20.0, 0.6 / s)             # bakgrunnsvask: sjøen bærer mer forenkling enn omrisset
+        nære = [koder[i] for i in tree.query(rect)]
+        if not nære:
+            ut[knr] = None
+            continue
+        vann = unary_union([sea[c].intersection(rect) for c in nære])
+        fast = unary_union([land[c] for c in nære if c in land])
+        v = shapely.make_valid(vann.difference(fast))
+        # Først vekk med skjærene, så forenkling: motsatt rekkefølge ville
+        # forenklet tusenvis av hull som like etterpå blir kastet.
+        v = dropp_sma(v, s, SJO_MIN_MM)
+        v = shapely.make_valid(v.simplify(tol, preserve_topology=False))
+        v = dropp_sma(v, s, SJO_MIN_MM)
+        ut[knr] = v if not v.is_empty else None
+    return ut
+
+
 def delomrader(land):
     """Delområder: grunnkretser slått sammen på de seks første sifrene,
     klippet mot det kystklippede kommuneomrisset."""
@@ -127,18 +209,29 @@ def main():
     if missing:
         print(f"    ADVARSEL: {len(missing)} kommuner finnes bare i én kilde: {sorted(missing)[:8]}")
 
-    print("3/4 naboer …", flush=True)
+    print("3/6 naboer …", flush=True)
     nb = neighbours(sea, land)
     counts = [len(v) for v in nb.values()]
     print(f"    median {int(np.median(counts))} naboer, maks {max(counts)}, uten naboer: {sum(1 for c in counts if c == 0)}")
 
-    print("4/4 delområder …", flush=True)
+    print("4/6 nabogrenser …", flush=True)
+    ng = nabogrenser(sea, land, nb)
+    har = sum(1 for v in ng.values() if v is not None and not v.is_empty)
+    print(f"    {har} kommuner får grensestreker mellom naboene")
+
+    print("5/6 sjø …", flush=True)
+    sj = sjo(sea, land)
+    har = sum(1 for v in sj.values() if v is not None and not v.is_empty)
+    print(f"    {har} kommuner har sjø i utsnittet")
+
+    print("6/6 delområder …", flush=True)
     do = delomrader(land)
     print(f"    {len(do)} kommuner har mer enn ett delområde; "
           f"{sum(len(v) for v in do.values())} delområder i alt")
 
     with open(OUT / "geo.pkl", "wb") as fh:
-        pickle.dump({"land": land, "naboer": nb, "delomrader": do, "fylkesnavn": FYLKESNAVN}, fh)
+        pickle.dump({"land": land, "naboer": nb, "nabogrenser": ng, "sjo": sj,
+                     "delomrader": do, "fylkesnavn": FYLKESNAVN}, fh)
     print("skrev work/geo.pkl")
 
 

@@ -1,8 +1,9 @@
 # Kommuneplakat
 
-Velg en kommune og last ned en plakat i 50 × 70 cm som SVG. Plakaten viser hvor folk
-bor, tegnet fra SSBs befolkningsrutenett som myke tetthetsbånd, med kommuneomriss,
-delområder, nabokommuner, befolkningspyramide og folketall tilbake til 1951.
+Velg en kommune og last ned en plakat i 50 × 70 cm som PDF eller SVG. Plakaten viser
+hvor folk bor, tegnet fra SSBs befolkningsrutenett som myke tetthetsbånd, med
+kommuneomriss, sjø, grensestreker mellom nabokommunene, delområder,
+befolkningspyramide og folketall tilbake til 1951.
 
 Laget for at hver ordfører skal kunne hente plakaten for sin egen kommune.
 Alle 357 kommuner virker.
@@ -17,19 +18,27 @@ docs/                       ← nettstedet (GitHub Pages peker hit)
 │   ├── poster.js           setter sammen plakaten og plasserer grafene
 │   ├── density.js          rutenett → tetthetsflate → konturbånd
 │   ├── blur.js             gaussisk glatting (tre bokspass, massebevarende)
-│   ├── charts.js           pyramide, folketall, delområder, tegnforklaring
-│   └── vendor/             d3-contour og d3-array (marching squares)
+│   ├── charts.js           paletter, pyramide, folketall, delområder, forklaring
+│   ├── pdf.js              PDF-en, lastes først når noen ber om den
+│   ├── logo.js             SSBs logo, uendret fra SSBs komponentbibliotek
+│   ├── font.js             Open Sans, nedkortet, til innbygging i PDF-en
+│   └── vendor/             d3-contour, d3-array, og jsPDF + svg2pdf buntet
 └── data/
     ├── kommuner.json       lista til nedtrekksmenyen
     └── kommune/<knr>.json  én pakke per kommune, 357 stykker
 
 build/                      ← byggeskript, publiseres ikke
 ├── 00_hent.sh              henter det som kan hentes automatisk
-├── 01_geo.py               omriss, naboskap, delområder
+├── felles.py               plakatens utsnitt og generalisering, delt av stegene
+├── 01_geo.py               omriss, naboskap, nabogrenser, sjø, delområder
 ├── 02_pakker.py            én datapakke per kommune
-├── qa_alle.mjs             bygger alle 357 plakater og melder feil
+├── 03_font.py              Open Sans → faste snitt, nedkortet, base64
+├── qa_alle.mjs             bygger alle 357 i alle tre palettene og teller avvik
 ├── test_plakat.mjs         bygger utvalgte plakater til fil
-├── test_app.py             laster nettstedet i Chromium og tar skjermbilde
+├── test_geo.py             røyktest av geometristegene før full kjøring
+├── test_farger.py          fargeblindsimulering av palettene
+├── test_app.py             kjører appen i Chromium og kontrollerer PDF-en
+├── test_pdf_mot_svg.py     sammenligner PDF og SVG piksel for piksel
 └── input/                  kildefiler (se LES_MEG.txt)
 ```
 
@@ -51,7 +60,10 @@ bash build/00_hent.sh            # SSB-tabeller, Klass og kystklippede grenser
 # legg rutenettet og de to Basisdata-zipene i build/input/ (se LES_MEG.txt)
 python build/01_geo.py
 python build/02_pakker.py
-node build/qa_alle.mjs           # kontroll: bygger alle 357 plakater
+python build/03_font.py          # krever Open Sans installert lokalt
+node build/qa_alle.mjs           # kontroll: alle 357 i alle tre palettene
+python build/test_farger.py      # kontroll: fargeblindsimulering
+python build/test_app.py         # kontroll: appen og PDF-en i Chromium
 ```
 
 Ny årgang krever bare at `00_hent.sh` kjøres på nytt med oppdaterte årstall, og at
@@ -75,18 +87,39 @@ for kart. Her brukes seks, fordi avstanden fra den tynnest befolkede kommunen
 Med fem klasser mettet Oslo på øverste bånd og mistet den tette kjernen, mens
 spredtbygde kommuner fikk bare ett bånd. Klassegrensene er faste
 (15, 60, 250, 1000, 4000, 12 000 bosatte per km²), så plakater kan sammenlignes.
-Fargene er SSBs sekvensielle grønnskala, 7 trinn, de seks første.
+
+**ColorBrewer i stedet for SSBs diagrampalett.** Tre valgbare skalaer: Greens,
+Blues og YlOrRd, seks klasser. Dette er et bevisst avvik fra designsystemet.
+Plakaten er først og fremst et kart, og ColorBrewers sekvensielle skalaer er bygd
+og testet for klasseinndelte kartflater — jevne trinn i lyshet, kontrollert mot
+fargeblindhet. `build/test_farger.py` validerer alle tre med simulering av
+protanopi, deuteranopi og tritanopi, og måler i CAM02-UCS at lysheten faller jevnt,
+at trinn med ett trinn imellom er tydelig ulike, at de to kategoriene i pyramiden
+kan skilles, og at sjøen skiller seg fra lyseste kartklasse. Kjønnene er kategorier
+og får hver sin kulør, ikke to trinn på samme skala. Hvor navn skifter fra mørk til
+hvit tekst regnes av fargens luminans, ikke av et fast klassenummer: trinn fire i
+grønnskalaen bærer hvit tekst, trinn fire i den rød-gule gjør det ikke.
+
+**Sjøen** er Kartverkets kommuneflater, som går ut til territorialgrensen, minus
+det kystklippede landet. Et rektangel malt blått under alt som ikke er norsk
+kommune ville gjort Sverige, Finland og Russland om til havområder.
 
 **Adaptiv plassering.** Kommuneformene spenner fra kompakte Oslo til Larvik på
-27 × 60 km. Kartet tegnes først, rasteriseres til et belegningsgitter der folk
-teller mer enn tomt land, og hver graf settes der den dekker minst. Tittelen står
-alltid øverst til høyre; bredden måles av navnet, slik at «Unjárga - Nesseby»
-ikke legger seg over tegnforklaringen.
+27 × 60 km. Kartet tegnes først og rasteriseres til et belegningsgitter der folk
+teller mer enn tomt land. Grafene settes i hjørnene, stablet mot margen: alt
+flukter, og valget står bare om hvilket hjørne. En tidligere utgave lette fritt
+over arket og fant gode plasser, men ulike for hver graf, så plakaten så tilfeldig
+ut. Tegnforklaringen har fast plass rett under tittelen, lik på alle 357.
 
-**Naboer.** Naboskapet regnes fra Kartverkets uklippede kommuneflater, som går ut
-til territorialgrensen. Ellers hadde Oslo mistet Nesodden. Omrisset som tegnes, er
-derimot kystklippet. Nabokommuner i et annet fylke merkes med fylkesnavn og
-stiplet strek, ikke med farge alene.
+**Naboer.** Naboskapet regnes fra Kartverkets uklippede kommuneflater. Ellers hadde
+Oslo mistet Nesodden. Omrisset som tegnes, er derimot kystklippet. Nabokommuner i
+et annet fylke merkes med fylkesnavn og stiplet strek, ikke med farge alene.
+
+**Grensene mellom naboene** er de faktiske fellesgrensene mellom to av kommunens
+naboer, klippet til en ring like utenfor kommunen og skalert slik at strekene blir
+like lange på papiret uansett kommunestørrelse. De deler omlandet i én sektor per
+nabo, så hvert nabonavn hører til et sted. 93 prosent av nabonavnene får plass;
+resten faller bort der grafene og andre navn tar plassen.
 
 **Delområder** er grunnkretser slått sammen på de seks første sifrene i
 grunnkretsnummeret, med navn fra Klass 1. De rangeres på folketall, ikke areal:
@@ -103,9 +136,28 @@ bærer en plakat. Høyst 15 navn per plakat.
   bydelsinndeling (Klass 103) som ikke kan utledes av grunnkretsnummeret — kodene
   kolliderer med delområdekodene uten å bety det samme. Plakaten bruker delområder.
 - **105 kommuner har bare ett delområde** og får derfor ingen delområdenavn.
-- **Skriften.** SVG-en viser til Open Sans ved navn. Skal plakaten trykkes, må
-  skriften følge med eller gjøres om til kurver.
-- Layouten er sett over for et utvalg kommuner, ikke alle 357.
+- **Folketallsserien har hull og brudd.** SSBs aggregering bakdaterer ikke en
+  kommune som er satt sammen av DELER av en oppdelt kommune — en sum krever hele
+  kommuner. 17 kommuner får derfor ingen tall før sammenslåingen: Narvik og
+  Hamarøy fra 2020 (Tysfjord ble delt), Heim, Hitra og Orkland fra 2020
+  (Snillfjord ble delt i tre), og tilsvarende ved reformene i 1962, 1964, 1976 og
+  1977. SSB leverer disse som `0`. Null er her et hull, ikke en verdi, og leses
+  som et hull — ellers tegner plakaten en kurve langs bunnen i sytti år. Grafen
+  sier fra når serien er avkortet.
+- **Brudd merkes bare når Klass bekrefter dem.** 23 kommuner har et hopp i serien
+  som SSBs Klass 131 bekrefter som grenseendring; de får stiplet linje og
+  årstall. Ti andre hopp lar seg ikke bekrefte og merkes ikke: grensejusteringer
+  som ikke endrer kommunenummeret står ikke i `codeChanges`, og noen hopp er
+  ekte tall — Etnedal vokste 27 prosent i 2026 uten at noen grense ble flyttet.
+- **Generalisering.** Flater og hull som blir mindre enn rundt én millimeter på
+  papiret tas ikke med, og kystlinjen forenkles til under en halv millimeter.
+  Terskelen følger plakatens målestokk, så den er den samme visuelt for alle
+  kommuner. Det gjelder bare tegningen: alle folketall regnes mot den fulle
+  geometrien.
+- **Skriften i SVG-en.** SVG-en viser til Open Sans ved navn. PDF-en har skriften
+  bygd inn, så den er det som bør sendes til trykkeriet.
+- Layouten er sett over for et utvalg kommuner, ikke alle 357, men `qa_alle.mjs`
+  teller grafer og navn som ikke fikk plass, for alle 357 i alle tre palettene.
 
 ## Kilder
 
@@ -116,4 +168,10 @@ bærer en plakat. Høyst 15 navn per plakat.
 | Folketall 1951–2026 | SSB, tabell 06913, sammenslåtte tidsserier for kommuneinndelingen 2024 (15.04.2026) | CC BY 4.0 |
 | Grunnkretser og delområder | SSB, Klass 1; Geonorge | CC BY 4.0 |
 | Kommunegrenser | Kartverket via Geonorge og robhop/fylker-og-kommuner | CC BY 4.0 |
+| Kommunehistorikk (seriebrudd) | SSB, Klass 131 | CC BY 4.0 |
+| Fargeskalaer | ColorBrewer, Cynthia Brewer og Mark Harrower, Pennsylvania State University | Apache 2.0 |
+| SSBs logo | statisticsnorway/ssb-component-library, uendret | SSBs merke |
+| Open Sans | Steve Matteson | SIL OFL 1.1 (`docs/fonts/OFL.txt`) |
 | d3-contour, d3-array | Mike Bostock | ISC |
+| jsPDF | James Hall, yWorks | MIT |
+| svg2pdf.js | yWorks | MIT |
