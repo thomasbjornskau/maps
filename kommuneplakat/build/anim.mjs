@@ -75,6 +75,21 @@ function deler(d) {
   return { d, r, defs, lag, bånd };
 }
 
+/**
+ * Henter ett lag, og stopper hvis navnet ikke finnes.
+ *
+ * Et lagnavn som ikke treffer ga tidligere tom streng, og laget falt stille ut
+ * av filmen. Da feltene ble omdøpt fra delområde til område, mistet
+ * oppbyggingen bydelsgrensene og bydelsnavnene uten at noe klaget. Et navn
+ * som ikke finnes er en feil i koden, ikke et tomt lag.
+ */
+function lag(p, navn) {
+  if (!(navn in p.lag)) {
+    throw new Error(`Ukjent lag «${navn}». Plakaten har: ${Object.keys(p.lag).join(", ")}`);
+  }
+  return p.lag[navn];
+}
+
 /** Lag med gitt dekkevne. Utelates helt når det er usynlig, for fartens skyld. */
 const synlig = (svg, o) => (!svg || o <= 0.004 ? "" : o >= 0.999 ? svg : `<g opacity="${o.toFixed(3)}">${svg}</g>`);
 
@@ -91,7 +106,7 @@ function helPlakat(p, o, utenom = []) {
     "omradegrenser", "omriss", "omradenavn", "nabonavn",
     "tittel-navn", "tittel-tall", "graf-folketall", "graf-pyramide",
     "graf-omrader", "forklaring", "fot"];
-  const svg = navn.filter(n => !utenom.includes(n)).map(n => p.lag[n] || "").join("");
+  const svg = navn.filter(n => !utenom.includes(n)).map(n => lag(p, n)).join("");
   return synlig(svg, o);
 }
 
@@ -180,23 +195,23 @@ function scene1(p, sek) {
   for (let i = 0; i < n; i++) {
     const t = i / FPS;
     let s = "";
-    s += synlig(p.lag.sjo, trinn(t, 0.2, 0.7));
-    s += synlig(p.lag.land, trinn(t, 0.7, 0.6));
-    s += synlig(p.lag.omriss, trinn(t, 0.9, 0.7));
+    s += synlig(lag(p, "sjo"), trinn(t, 0.2, 0.7));
+    s += synlig(lag(p, "land"), trinn(t, 0.7, 0.6));
+    s += synlig(lag(p, "omriss"), trinn(t, 0.9, 0.7));
     // Båndene tennes nedenfra i skalaen, 0,28 s mellom hvert
     p.bånd.forEach((b, j) => { s += synlig(b, trinn(t, 1.5 + j * 0.28, 0.5)); });
     const etterBånd = 1.5 + p.bånd.length * 0.28;
-    s += synlig(p.lag.delomradegrenser, trinn(t, etterBånd, 0.5));
-    s += synlig(p.lag.nabogrenser, trinn(t, etterBånd + 0.1, 0.5));
-    s += synlig(p.lag.delomradenavn, trinn(t, etterBånd + 0.35, 0.5));
-    s += synlig(p.lag.nabonavn, trinn(t, etterBånd + 0.55, 0.5));
-    s += synlig(p.lag["tittel-navn"], trinn(t, etterBånd + 0.9, 0.5));
-    s += synlig(p.lag["tittel-tall"], trinn(t, etterBånd + 1.15, 0.5));
-    s += synlig(p.lag.forklaring, trinn(t, etterBånd + 1.3, 0.4));
-    s += synlig(p.lag["graf-folketall"], trinn(t, etterBånd + 1.6, 0.45));
-    s += synlig(p.lag["graf-pyramide"], trinn(t, etterBånd + 1.85, 0.45));
-    s += synlig(p.lag["graf-omrader"], trinn(t, etterBånd + 2.1, 0.45));
-    s += synlig(p.lag.fot, trinn(t, etterBånd + 2.4, 0.5));
+    s += synlig(lag(p, "omradegrenser"), trinn(t, etterBånd, 0.5));
+    s += synlig(lag(p, "nabogrenser"), trinn(t, etterBånd + 0.1, 0.5));
+    s += synlig(lag(p, "omradenavn"), trinn(t, etterBånd + 0.35, 0.5));
+    s += synlig(lag(p, "nabonavn"), trinn(t, etterBånd + 0.55, 0.5));
+    s += synlig(lag(p, "tittel-navn"), trinn(t, etterBånd + 0.9, 0.5));
+    s += synlig(lag(p, "tittel-tall"), trinn(t, etterBånd + 1.15, 0.5));
+    s += synlig(lag(p, "forklaring"), trinn(t, etterBånd + 1.3, 0.4));
+    s += synlig(lag(p, "graf-folketall"), trinn(t, etterBånd + 1.6, 0.45));
+    s += synlig(lag(p, "graf-pyramide"), trinn(t, etterBånd + 1.85, 0.45));
+    s += synlig(lag(p, "graf-omrader"), trinn(t, etterBånd + 2.1, 0.45));
+    s += synlig(lag(p, "fot"), trinn(t, etterBånd + 2.4, 0.5));
     rammer.push(ramme(p.defs, s));
   }
   return rammer;
@@ -223,7 +238,7 @@ const FYLL_LAG = p => ["land", ...p.bånd.map((_, i) => `band${i}`), "omradegren
 const ETIKETT_LAG = ["omradenavn", "nabonavn", "tittel-navn", "forklaring"];
 const MORF_LAG = ["graf-folketall", "graf-pyramide", "tittel-tall"];
 
-const samle = (p, navn, o) => synlig(navn.map(n => p.lag[n] || "").join(""), o);
+const samle = (p, navn, o) => synlig(navn.map(n => lag(p, n)).join(""), o);
 
 function morf(A, B, morfSek, holdSek) {
   const nM = Math.round(morfSek * FPS), nH = Math.round(holdSek * FPS);
@@ -269,7 +284,7 @@ function morf(A, B, morfSek, holdSek) {
     s += samle(A, ["graf-omrader"], 1 - mykt(klem((u - 0.3) / 0.14)));
     s += samle(B, ["graf-omrader"], mykt(klem((u - 0.48) / 0.16)));
     const mellom = deler(blandKommune(A.d, B.d, mykt(u)));
-    for (const n of MORF_LAG) s += mellom.lag[n] || "";
+    for (const n of MORF_LAG) s += lag(mellom, n);
     s += A.lag.fot;
     rammer.push(ramme(A.defs + B.defs + mellom.defs, s));
   }
