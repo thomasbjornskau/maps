@@ -1,0 +1,60 @@
+{
+ "regioner": [
+  {
+   "senter": "0301",
+   "senternavn": "Oslo",
+   "tittel": "Oslo og omegn",
+   "kommuner": 43,
+   "folketall": 2215438
+  },
+  {
+   "senter": "4601",
+   "senternavn": "Bergen",
+   "tittel": "Bergen og omegn",
+   "kommuner": 20,
+   "folketall": 482231
+  },
+  {
+   "senter": "5001",
+   "senternavn": "Trondheim",
+   "tittel": "Trondheim og omegn",
+   "kommuner": 15,
+   "folketall": 355381
+  },
+  {
+   "senter": "1103",
+   "senternavn": "Stavanger",
+   "tittel": "Stavanger og omegn",
+   "kommuner": 13,
+   "folketall": 389133
+  },
+  {
+   "senter": "4204",
+   "senternavn": "Kristiansand",
+   "tittel": "Kristiansand og omegn",
+   "kommuner": 11,
+   "folketall": 220125
+  },
+  {
+   "senter": "5501",
+   "senternavn": "Tromsø",
+   "tittel": "Tromsø og omegn",
+   "kommuner": 6,
+   "folketall": 94322
+  },
+  {
+   "senter": "1508",
+   "senternavn": "Ålesund",
+   "tittel": "Ålesund og omegn",
+   "kommuner": 9,
+   "folketall": 119606
+  },
+  {
+   "senter": "1804",
+   "senternavn": "Bodø",
+   "tittel": "Bodø og omegn",
+   "kommuner": 6,
+   "folketall": 73085
+  }
+ ]
+}

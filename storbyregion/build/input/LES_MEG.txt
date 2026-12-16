@@ -1,0 +1,7 @@
+Kildefiler. Hentes av 00_hent.sh og holdes utenfor git.
+
+  pendling.csv      SSB tabell 03321, pendlingsstrømmer 2025
+  sysselsatte.csv   samme tabell, sysselsatte etter bostedskommune
+
+Kommunegrenser, sjøflater og befolkningsrutenett deles med kommuneplakaten
+og leses derfra: ../kommuneplakat/build/
