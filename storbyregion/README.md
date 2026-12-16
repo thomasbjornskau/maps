@@ -97,6 +97,40 @@ sier sin egen regel i stedet for å skjule den.
 `fjernet` overlever en ny kjøring. Hamar, Løten og Stange er fjernet fra
 Osloregionen, fordi Hamar er senter i sin egen region her.
 
+## Filmen
+
+`build/anim.mjs` skriver én SVG per rute, `build/film.sh` rasteriserer og setter
+sammen. 28,6 sekunder, 1080 × 1350, Oslo → Bergen → Trondheim → Tromsø.
+
+```sh
+node build/anim.mjs && ./build/film.sh
+```
+
+Fire valg er verdt å si noe om:
+
+**Regionen vokser utover, belte for belte.** Plakatens farge ER kjøretid, så
+filmen viser nettopp det: byen først, så beltene utover mens telleren sier hva
+fargen står for. Det er ikke pynt, det er plakatens eneste påstand, animert.
+
+**Silhuetten morfes, ikke flatene.** Oslo har 45 kommuner og Bergen 11; de lar
+seg ikke parre flate for flate. Men omrisset er én figur, og det er den man
+kjenner igjen som «Oslo». Pakkene har derfor et `omriss`-felt, slått sammen med
+shapely i `03_pakker.py`. Innmaten krysstoner under, der morfingen er på sitt
+mest ugjenkjennelige, og lander på senterkommunen alene — ikke på hele kartet,
+for da sto bildet ett øyeblikk ferdig før neste scene begynte på null igjen, og
+det blinket var det eneste man så.
+
+**Sjøen er ikke med**, mot første utkast. På plakaten blør den ut til alle fire
+kanter og har ingen synlig kant. I filmen ligger kartet midt i ruta med hvitt
+rundt, og da ble sjøen et blått rektangel som leses som en feil.
+
+**4:5, ikke plakatens 25:26.** Filmen er sin egen gjenstand. 4:5 er det
+høyeste formatet de sosiale flatene viser i full bredde, og høyden gir tittelen
+sitt eget felt uten å stjele fra kartet.
+
+Teksten fra plakaten er ikke med. Kildelinjen er 4,4 punkter; på 1080 piksler
+bred film er den noen grå piksler. Det som ikke kan leses, skal ikke stå.
+
 ## Tittelen, kartet og navnene
 
 Tre ting slåss om det samme arket, og rekkefølgen mellom dem er avgjort slik:

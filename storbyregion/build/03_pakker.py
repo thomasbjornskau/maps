@@ -155,6 +155,14 @@ def main():
         sj = shapely.make_valid(sj.simplify(0.5 / s))
         sj = dropp_sma(sj, s, minmm)
 
+        # Regionens ytre omriss, til animasjonen. Morfing mellom to regioner
+        # med ulikt antall kommuner gir ingen mening flate for flate — 45 mot
+        # 11 lar seg ikke parre. Men silhuetten kan morfes, og det er den
+        # figuren leseren kjenner igjen som «Oslo» eller «Bergen».
+        omriss = shapely.make_valid(shapely.union_all(
+            [shapely.make_valid(land[c["knr"]]) for c in kommuner]))
+        omriss = dropp_sma(shapely.make_valid(omriss.simplify(1.5 / s)), s, 1.5)
+
         lon, lat = tilWgs.transform(*helhet.centroid.coords[0])
         folk = sum(c["folketall"] for c in kommuner)
         per_sone = {}
@@ -181,6 +189,7 @@ def main():
             "tidsmerker": r.get("tidsmerker", []),
             "kommuner": kommuner,
             "sjo": ringer(sj, x0, y0),
+            "omriss": ringer(omriss, x0, y0),
         }
         f = UT / f"{senter}.json"
         f.write_text(json.dumps(pakke, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
