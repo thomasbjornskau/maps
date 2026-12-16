@@ -1,0 +1,89 @@
+:root{
+  --ink:#274246; --ink2:#5e787a; --linje:#d9dfe0; --gronn:#00824d; --flate:#f3f5f5;
+  --skrift:"Open Sans","Segoe UI",system-ui,-apple-system,sans-serif;
+  color-scheme:light;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:var(--skrift);color:var(--ink);background:var(--flate);display:flex;flex-direction:column}
+h1,h2{margin:0;font-weight:700;letter-spacing:-.01em}
+.skjult{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.topp{display:flex;gap:24px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;
+  padding:16px 24px;background:#fff;border-bottom:1px solid var(--linje)}
+.topp h1{font-size:21px}
+.und{margin:2px 0 0;font-size:13.5px;color:var(--ink2)}
+.velg{display:flex;gap:8px;flex-wrap:wrap}
+.velg input,.velg select{font:inherit;font-size:14.5px;color:var(--ink);background:#fff;
+  border:1px solid var(--linje);border-radius:8px;padding:8px 11px;min-width:200px}
+.velg input:focus-visible,.velg select:focus-visible,button:focus-visible,input:focus-visible{
+  outline:2px solid var(--gronn);outline-offset:2px}
+
+main{flex:1;display:grid;grid-template-columns:1fr 330px;gap:20px;padding:20px 24px;min-height:0}
+.ark{display:flex;align-items:flex-start;justify-content:center;min-height:0;overflow:auto}
+.plakat{background:#fff;box-shadow:0 2px 16px rgba(20,45,42,.14);aspect-ratio:5/7;
+  width:min(100%,calc((100vh - 140px) * 5 / 7));display:flex;align-items:center;justify-content:center}
+.plakat svg{width:100%;height:100%;display:block}
+.plakat[aria-busy="true"]{opacity:.55}
+.laster{color:var(--ink2);font-size:14px}
+
+.panel{display:flex;flex-direction:column;gap:14px;overflow:auto;min-height:0}
+.kort{background:#fff;border:1px solid var(--linje);border-radius:12px;padding:14px 16px}
+.kort h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);margin-bottom:10px}
+#fakta h2{font-size:19px;text-transform:none;letter-spacing:-.01em;color:var(--ink);margin-bottom:2px}
+.meta{margin:0 0 10px;font-size:12.5px;color:var(--ink2)}
+#fakta dl{margin:0;display:grid;gap:7px}
+#fakta dl div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+  border-bottom:1px solid var(--linje);padding-bottom:6px}
+#fakta dl div:last-child{border-bottom:0;padding-bottom:0}
+#fakta dt{font-size:13px;color:var(--ink2)}
+#fakta dd{margin:0;font-size:15.5px;font-weight:600;font-variant-numeric:tabular-nums}
+#fakta .sv{font-weight:400;font-size:12.5px;color:var(--ink2)}
+.opp{color:var(--gronn)} .ned{color:#b0532a}
+
+.bryter{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:start;
+  font-size:14px;margin-bottom:10px;cursor:pointer}
+.bryter:last-child{margin-bottom:0}
+.bryter input{margin-top:3px;accent-color:var(--gronn);width:16px;height:16px}
+.bryter small{grid-column:2;color:var(--ink2);font-size:12.5px;line-height:1.4}
+.skyv{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px}
+.skyv output{font-variant-numeric:tabular-nums;color:var(--ink2)}
+input[type=range]{width:100%;accent-color:var(--gronn)}
+
+.knapp{width:100%;font:inherit;font-size:15px;font-weight:600;padding:11px;border:0;border-radius:9px;
+  background:var(--gronn);color:#fff;cursor:pointer}
+.knapp:disabled{background:#c5cdca;cursor:not-allowed}
+.knapp:not(:disabled):hover{background:#016b40}
+
+.note{margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--ink2)}
+.kilder{margin:0;padding-left:16px;font-size:12px;line-height:1.55;color:var(--ink2)}
+.kilder li{margin-bottom:4px}
+
+@media (max-width:980px){
+  main{grid-template-columns:1fr;padding:14px}
+  .plakat{width:100%}
+  .panel{overflow:visible}
+  .velg input,.velg select{min-width:150px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Fargevelger: skalaen vises som den er, ikke som et navn i en liste. */
+.paletter { display: grid; gap: 8px; }
+.palett {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 9px; border: 1px solid var(--strek, #d9dfe0); border-radius: 6px;
+  background: #fff; cursor: pointer; font: inherit; text-align: left; width: 100%;
+}
+.palett:hover { border-color: #a9b5b7; }
+.palett.paa { border-color: #274246; box-shadow: inset 0 0 0 1px #274246; }
+.palett .trinn { display: flex; flex: 0 0 auto; }
+.palett .trinn i { width: 15px; height: 15px; display: block; }
+.palett .trinn i:first-child { border-radius: 3px 0 0 3px; }
+.palett .trinn i:last-child { border-radius: 0 3px 3px 0; }
+.palettnavn { font-size: 14px; color: #274246; }
+.knapp-sek { background: #fff; color: #274246; border: 1px solid #a9b5b7; margin-top: 8px; }
+.knapp-sek:hover:not(:disabled) { background: #f3f5f5; }
+
+/* Storbyregion: plakaten er nær kvadratisk, ikke 50x70 */
+#plakat svg { width: 100%; height: auto; max-height: 86vh; }
+select { width: 100%; padding: 8px; font: inherit; border: 1px solid #a9b5b7; border-radius: 6px; background: #fff; }

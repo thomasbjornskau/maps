@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Storbyregioner — plakat</title>
+<meta name="description" content="Plakat i 50 × 52 cm over åtte norske storbyregioner: kommunene rundt byen, farget etter hvor mange som pendler inn. Last ned som PDF eller SVG.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Storbyregioner</h1>
+  <p>Åtte norske storbyregioner som plakat i 50 × 52 cm. Kommunene rundt byen,
+     farget etter hvor tett de henger sammen med den. Last ned som PDF eller SVG.</p>
+</header>
+
+<main>
+  <aside>
+    <div class="kort">
+      <h2>Region</h2>
+      <select id="region" aria-label="Velg storbyregion"></select>
+    </div>
+
+    <div class="kort">
+      <h2>Vis</h2>
+      <label class="bryter"><input type="checkbox" id="swNavn" checked> Kommunenavn</label>
+      <label class="bryter"><input type="checkbox" id="swTall" checked> Folketall<small>Vises for senteret og innerste sone, som på SSBs egen plakat</small></label>
+      <label class="bryter"><input type="checkbox" id="swMerker" checked> Reisetidsmerker<small>Tomme inntil tidene er hentet fra en kilde</small></label>
+    </div>
+
+    <div class="kort" id="fakta"></div>
+
+    <div class="kort">
+      <h2>Last ned</h2>
+      <button id="lastPdf" class="knapp" disabled>Last ned PDF-plakat</button>
+      <button id="lastSvg" class="knapp knapp-sek" disabled>Last ned SVG</button>
+      <p class="note" id="lastStatus" role="status"></p>
+      <p class="note">PDF-en er 500 × 520 mm i vektorgrafikk med Open Sans bygd inn.
+        Det er filen et trykkeri vil ha. SVG-en er originalen, til redigering.</p>
+    </div>
+
+    <div class="kort">
+      <h2>Kilder</h2>
+      <ul class="kilder">
+        <li>Folkemengde: SSB, 1. januar 2026.</li>
+        <li>Pendling: SSB, tabell 03321, pendlingsstrømmer 2025.</li>
+        <li>Kommunegrenser og sjø: Kartverket, kommuneinndelingen 2024.</li>
+        <li>Skrift: Open Sans, SIL OFL 1.1.</li>
+      </ul>
+      <p class="note">Avgrensningen er et utkast bygd på pendling, rettet for hånd
+        der det trengs. Se <code>build/regioner.json</code> i repoet.</p>
+    </div>
+  </aside>
+
+  <section id="visning">
+    <div id="plakat" aria-live="polite"><p class="laster">Laster …</p></div>
+  </section>
+</main>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

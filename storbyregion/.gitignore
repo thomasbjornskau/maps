@@ -1,0 +1,4 @@
+build/work/
+build/svg/
+build/input/*
+!build/input/LES_MEG.txt
