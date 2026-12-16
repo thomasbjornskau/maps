@@ -221,12 +221,19 @@ export function byggPlakat(d, valg = {}) {
   if (visNavn) {
     const sortert = [...d.kommuner].sort((a, b) => b.folketall - a.folketall);
     for (const k of sortert) {
-      const [x, y] = pt([k.x, k.y]);
+      const [x0, y0] = pt([k.x, k.y]);
       const erSenter = k.sone === 0;
       const str = erSenter ? 10 : 7.4;
       const medTall = visTall && k.sone <= 1;
       const b = Math.max(bredde(k.navn, str), medTall ? bredde(tusen(k.folketall), str) : 0) + 2;
       const h = medTall ? str * 2.1 : str * 1.1;
+      // Dra navnet innenfor arket. Uten dette blir et navn ute i kanten
+      // skåret av papirkanten, og et halvt ord ser ut som en feil.
+      // Flyttingen er noen millimeter, så navnet blir værende på sin egen
+      // flate; blir det dratt lenger enn det, droppes det i stedet.
+      const x = Math.min(Math.max(x0, ARK.marg + b / 2), ARK.b - ARK.marg - b / 2);
+      const y = Math.min(Math.max(y0, ARK.marg + str), ARK.h - FOT - ARK.marg);
+      if (Math.abs(x - x0) > b / 2 || Math.abs(y - y0) > h) continue;
       if (opptatt.some(t => x - b / 2 < t.x + t.w && x + b / 2 > t.x &&
         y - h < t.y + t.h && y + h > t.y)) continue;
       if (satt.some(t => Math.abs(t.x - x) < (t.b + b) / 2 && Math.abs(t.y - y) < (t.h + h) / 2)) continue;
