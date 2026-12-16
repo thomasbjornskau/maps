@@ -6,12 +6,12 @@
 // Fargen er sone, ikke folketall. Det er lett å tro at en koroplet må vise
 // størrelse, men referanseplakaten gjør noe annet og bedre: den farger
 // konsentrisk utover fra sentrum, så Nittedal med 26 000 er oransje mens
-// Fredrikstad med 84 000 er blek. Fargen sier hvor tett kommunen henger
-// sammen med byen. Størrelsen står i stedet som tall ved navnet.
+// Fredrikstad med 84 000 er blek. Fargen sier hvor langt unna byen kommunen
+// ligger. Størrelsen står i stedet som tall ved navnet.
 //
-// Her er sonen pendlerandelen til senterkommunen, fra SSBs tabell 03321.
-// Da hviler både avgrensningen og fargen på samme målestokk, og legenden kan
-// si hvor mange som bor i hvert belte.
+// Sonen er kjøretid på veinettet: under 30 minutter, 30-60, 60-90 og over.
+// Samme trinn på alle ti plakatene, så de kan leses mot hverandre. Da hviler
+// både avgrensningen og fargen på samme målestokk.
 
 export const ARK = { b: 500, h: 520, marg: 26 };
 const FOT = 20;
@@ -65,14 +65,15 @@ function medGlorie(attr, innhold, farge, tykkelse = 1.6) {
  */
 export function legendeBoks(x, y) {
   const R = 30;
-  return { x: x - R - 6, y: y - R - 16, w: 2 * R + 70, h: 2 * R + 24 };
+  return { x: x - R - 6, y: y - R - 16, w: 2 * R + 78, h: 2 * R + 34 };
 }
 
 function legende(d, x, y) {
+  const grenser = d.soner;
   const soner = Object.keys(d.folketallPerSone).map(Number).sort((a, b) => a - b);
   const R = 30, dr = R / soner.length;
-  let s = `<rect x="${r1(x - R - 6)}" y="${r1(y - R - 16)}" width="${r1(2 * R + 70)}" ` +
-    `height="${r1(2 * R + 24)}" fill="#ffffff" opacity="0.9"/>`;
+  let s = `<rect x="${r1(x - R - 6)}" y="${r1(y - R - 16)}" width="${r1(2 * R + 78)}" ` +
+    `height="${r1(2 * R + 34)}" fill="#ffffff" opacity="0.9"/>`;
   s += `<text x="${r1(x - R)}" y="${r1(y - R - 8)}" font-size="7" font-weight="600" fill="${F.ink}">Folkemengde per belte, 1.1.2026</text>`;
   // Ytterst først, så de indre tegnes oppå
   [...soner].reverse().forEach((sone, i) => {
@@ -80,7 +81,7 @@ function legende(d, x, y) {
     s += `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(rad)}" fill="${SONEFARGE[Math.min(sone, SONEFARGE.length - 1)]}" stroke="#ffffff" stroke-width="0.5"/>`;
   });
   // Tallene vifter utover fra beltene sine, ellers ligger de oppå hverandre
-  const linjeH = 9.2;
+  const linjeH = 12.4;
   const topp = y - ((soner.length - 1) / 2) * linjeH;
   // Ytterste belte øverst, som på referanseplakaten — da krysser ikke
   // ledelinjene hverandre.
@@ -90,7 +91,13 @@ function legende(d, x, y) {
     const til = topp + i * linjeH;
     s += `<path d="M${r1(x)} ${r1(fra)}L${r1(x + R + 6)} ${r1(til)}H${r1(x + R + 13)}" ` +
       `fill="none" stroke="${F.ink2}" stroke-width="0.3" stroke-dasharray="1.3 1.3"/>`;
-    s += `<text x="${r1(x + R + 15)}" y="${r1(til + 2.4)}" font-size="7" fill="${F.ink}">${tusen(d.folketallPerSone[sone])}</text>`;
+    // Beltet navngis, ellers må leseren gjette hva tallet gjelder
+    const merke = sone === 0 ? "senteret"
+      : sone === 1 ? `under ${grenser[0]} min`
+      : sone <= grenser.length ? `${grenser[sone - 2]}–${grenser[sone - 1]} min`
+      : `over ${grenser[grenser.length - 1]} min`;
+    s += `<text x="${r1(x + R + 15)}" y="${r1(til + 1)}" font-size="6.6" fill="${F.ink}">${tusen(d.folketallPerSone[sone])}</text>`;
+    s += `<text x="${r1(x + R + 15)}" y="${r1(til + 7)}" font-size="5" fill="${F.ink2}">${merke}</text>`;
   });
   return s;
 }
@@ -118,8 +125,11 @@ function brodtekstAvsnitt(d) {
     ? `${(d.folketall / 1e6).toLocaleString("nb-NO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} millioner innbyggere,`
     : `${nf.format(d.folketall)} innbyggere,`;
   return [
+    // Regelen står på plakaten. Terskelen er ikke den samme overalt — i nord
+    // ligger omlandet lenger unna — og da må hver plakat si sin egen.
     [`Kartet viser ${d.senternavn} og de ${nf.format(n)}`,
-     "kommunene som omkranser byen."],
+     `kommunene som ligger under ${Math.round(d.terskelMin)} minutter`,
+     "med bil fra byen."],
     ["I disse kommunene bor det",
      mengde,
      `dvs. ${d.andelAvNorge.toLocaleString("nb-NO")} prosent av Norges`,
@@ -211,12 +221,19 @@ export function byggPlakat(d, valg = {}) {
   if (visNavn) {
     const sortert = [...d.kommuner].sort((a, b) => b.folketall - a.folketall);
     for (const k of sortert) {
-      const [x, y] = pt([k.x, k.y]);
+      const [x0, y0] = pt([k.x, k.y]);
       const erSenter = k.sone === 0;
       const str = erSenter ? 10 : 7.4;
       const medTall = visTall && k.sone <= 1;
       const b = Math.max(bredde(k.navn, str), medTall ? bredde(tusen(k.folketall), str) : 0) + 2;
       const h = medTall ? str * 2.1 : str * 1.1;
+      // Dra navnet innenfor arket. Uten dette blir et navn ute i kanten
+      // skåret av papirkanten, og et halvt ord ser ut som en feil.
+      // Flyttingen er noen millimeter, så navnet blir værende på sin egen
+      // flate; blir det dratt lenger enn det, droppes det i stedet.
+      const x = Math.min(Math.max(x0, ARK.marg + b / 2), ARK.b - ARK.marg - b / 2);
+      const y = Math.min(Math.max(y0, ARK.marg + str), ARK.h - FOT - ARK.marg);
+      if (Math.abs(x - x0) > b / 2 || Math.abs(y - y0) > h) continue;
       if (opptatt.some(t => x - b / 2 < t.x + t.w && x + b / 2 > t.x &&
         y - h < t.y + t.h && y + h > t.y)) continue;
       if (satt.some(t => Math.abs(t.x - x) < (t.b + b) / 2 && Math.abs(t.y - y) < (t.h + h) / 2)) continue;
@@ -254,7 +271,7 @@ export function byggPlakat(d, valg = {}) {
 
   ut += `<text x="${tx}" y="${r1(ARK.h - ARK.marg + 2)}" font-size="9" font-weight="600" fill="${F.ink}">www.ssb.no</text>`;
   ut += `<text x="${r1(ARK.b - ARK.marg)}" y="${r1(ARK.h - ARK.marg + 2)}" font-size="4.4" text-anchor="end" fill="${F.ink2}">` +
-    `Kilde: SSB, folkemengde 1.1.2026 og pendlingsstrømmer 2025 (tabell 03321). Kart: Kartverket.</text>`;
+    `Kilde: SSB, folkemengde 1.1.2026 og pendlingsstrømmer 2025 (tabell 03321). Kart: Kartverket. Kjøretid: OSRM på OpenStreetMap.</text>`;
   ut += `</svg>`;
   return { svg: ut, maalestokk: s };
 }

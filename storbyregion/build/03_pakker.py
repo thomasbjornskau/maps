@@ -3,14 +3,15 @@
 Hver pakke har kommunegrensene, sjøen, folketallet, pendlerandelen og hvilken
 sone hver kommune hører til. Sonene er det fargen på plakaten viser.
 
-Hvorfor pendlerandel og ikke folketall styrer fargen: SSBs egen «Oslo og omegn»
+Hvorfor kjøretid og ikke folketall styrer fargen: SSBs egen «Oslo og omegn»
 farger konsentrisk utover fra sentrum — Nittedal med 26 000 er oransje mens
-Fredrikstad med 84 000 er blek gul. Fargen sier altså noe om tilknytning til
+Fredrikstad med 84 000 er blek gul. Fargen sier altså noe om avstand til
 sentrum, ikke om størrelse. Størrelsen står i stedet som tall ved navnet.
 
-Her brukes pendlerandelen til begge deler: den avgrenser regionen og den deler
-den i soner. Da henger plakaten sammen om én målestokk, og legenden kan si hvor
-mange som bor i hvert belte.
+Sonene er kjøretid: under 30 minutter, 30–60, 60–90 og over. Samme trinn på
+alle ti plakatene, så de kan leses mot hverandre. Da henger plakaten sammen om
+én målestokk — den samme som avgrenser regionen — og legenden kan si hvor mange
+som bor i hvert belte.
 """
 import csv
 import json
@@ -31,8 +32,8 @@ KP = HER.parent.parent / "kommuneplakat"
 RAW = HER / "input"
 UT = HER.parent / "docs" / "data"
 
-# Sonegrenser i prosent pendlere til senteret. Sone 0 er senteret selv.
-SONER = [30.0, 15.0, 7.0]
+# Sonegrenser i minutter med bil fra senteret. Sone 0 er senteret selv.
+SONER = [30.0, 60.0, 90.0]
 MIN_MM = 0.5            # minste øy som tegnes, målt på papiret
 TOL_MM = 0.25           # forenkling, målt på papiret
 
@@ -82,6 +83,7 @@ def main():
     pend = les_tall(RAW / "pendling.csv", 2)
     syss = les_tall(RAW / "sysselsatte.csv", 1)
     avst = pickle.load(open(HER / "work" / "avstand.pkl", "rb"))["avstand"]
+    reisetid = json.load(open(HER / "work" / "reisetid.json", encoding="utf-8"))["tider"]
 
     print("leser Kartverkets kommuneflater …", flush=True)
     sea = sea_outlines()
@@ -105,8 +107,10 @@ def main():
             if g is None:
                 continue
             andel = 100 * pend.get((senter, k), 0) / max(syss.get((k,), 0), 1)
+            tid = reisetid[senter].get(k)
             sone = 0 if k == senter else next(
-                (i + 1 for i, t in enumerate(SONER) if andel >= t), len(SONER) + 1)
+                (i + 1 for i, t in enumerate(SONER) if tid is not None and tid <= t),
+                len(SONER) + 1)
             forenklet = dropp_sma(shapely.make_valid(g.simplify(tol)), s, minmm)
             p = g.representative_point()
             # Etiketten settes på den største delflaten, ikke på et punkt som
@@ -118,6 +122,7 @@ def main():
                 "navn": idx[k]["navn"],
                 "folketall": idx[k]["folketall"],
                 "pendlerandel": round(andel, 1),
+                "reisetidMin": None if tid is None else round(tid),
                 "km": round(avst[senter][k], 1),
                 "sone": sone,
                 "x": round(pt.x - x0), "y": round(pt.y - y0),
@@ -145,6 +150,8 @@ def main():
             "senternavn": r["senternavn"],
             "tittel": r["tittel"],
             "soner": SONER,
+            "terskelMin": r["terskelMin"],
+            "terskelPendling": r["terskelPendling"],
             "origo": [round(x0), round(y0)],
             # arkets utstrekning (sjøen blør helt ut), og landets utstrekning
             # (kartet skaleres til denne). De to er ikke like: rektangelet har

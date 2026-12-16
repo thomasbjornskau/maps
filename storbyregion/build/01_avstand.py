@@ -52,6 +52,8 @@ SENTRE = {
     "5501": "Tromsø",
     "1508": "Ålesund",
     "1804": "Bodø",
+    "3403": "Hamar",
+    "4003": "Skien",
 }
 
 # Kjøretidene som står trykt på SSBs Oslo-plakat, i minutter. Dette er de
