@@ -97,6 +97,48 @@ sier sin egen regel i stedet for å skjule den.
 `fjernet` overlever en ny kjøring. Hamar, Løten og Stange er fjernet fra
 Osloregionen, fordi Hamar er senter i sin egen region her.
 
+## Tittelen, kartet og navnene
+
+Tre ting slåss om det samme arket, og rekkefølgen mellom dem er avgjort slik:
+
+**Tekstspalten er smal med vilje.** SSBs egen plakat har en spalte på rundt 23
+tegn. Den første versjonen her hadde linjer på 38 tegn, og tittelblokka la da
+beslag på 196 × 192 mm — nesten fire tideler av arket i begge retninger. Alt
+som blir bredere der, blir borte fra kartet. Spalten er nå 100 mm og blokka
+150 × 176 mm. Bynavn som KRISTIANSAND får mindre tittelskrift framfor bredere
+felt, og linjen som oppgir terskelen står i foten, sammen med kilde og metode,
+der den ikke koster kartplass.
+
+**Kartet løses, det gjettes ikke.** Kravene «så stort som mulig» og «la
+tittelen stå fri» trekker hver sin vei. Løsningen er en trapp bygd av landets
+egne punkter: for hver høyde ned fra arkets overkant, hvor langt til venstre
+rekker landet? Trappa bygges én gang per plakat, og da kan spørsmålet «klarer
+kartet tittelen ved denne målestokken?» besvares med et oppslag. Målestokken
+settes ned i steg på 0,75 prosent til den går opp, så kartet krymper aldri mer
+enn tittelen faktisk krever. Før dette lå Stavangers land rett under
+tittelfeltet, og i Hamar spiste feltet Ringsaker.
+
+**Alle navn skal fram.** Et kart der åtte av 45 kommuner står unavngitt er
+ikke et kart leseren kan bruke. Hvert navn får tre forsøk i tur:
+
+1. Befolkningstyngdepunktet, der navnet helst skal stå.
+2. Andre punkter inne i **samme** kommune, i ring utover, med mindre skrift
+   hvis det trengs. Kravet om at punktet ligger inne i kommunen er det som
+   gjør flyttingen ærlig — et navn som sklir over på naboflata peker på feil
+   kommune.
+3. Fritt punkt utenfor, med hårtynn henvisningsstrek tilbake. Det er
+   løsningen for småkommuner som Gjerdrum, Rælingen og Bokn, der flata rett
+   og slett er mindre enn ordet.
+
+Senteret settes først og viker aldri; det er plakatens emne. Kollisjonstesten
+bruker etikettens faktiske rektangel — teksten henger under grunnlinjen, og et
+folketall henger under igjen. Regnet som sentrert ble overlapp målt for lavt,
+og navnene la seg oppå hverandre i Oslos kjerne selv om testen sa det var
+klart.
+
+Resultatet er 135 av 135 navn på de ti plakatene. `build/test_plakat.mjs`
+teller dem.
+
 ## Fargen er sone, ikke folketall
 
 Det er lett å tro at en koroplet må vise størrelse. Referanseplakaten gjør noe

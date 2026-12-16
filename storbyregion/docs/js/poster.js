@@ -105,17 +105,61 @@ function legende(d, x, y) {
 // Typografien er målt av SSBs egen «Oslo og omegn», omregnet til arkets
 // millimeter. Luften er ikke pynt: det er den som skiller tittelfeltet fra
 // kartet uten at det trengs en ramme.
+/** Er punktet inne i kommunen? Partallsregelen over alle ringene dens. */
+function iKommune(k, pt, x, y) {
+  let inne = false;
+  for (const ring of k.ring) {
+    if (ring.length < 2) continue;
+    let forrige = pt(ring[ring.length - 1]);
+    for (const rå of ring) {
+      const pkt = pt(rå);
+      if ((pkt[1] > y) !== (forrige[1] > y) &&
+        x < (forrige[0] - pkt[0]) * (y - pkt[1]) / (forrige[1] - pkt[1]) + pkt[0]) inne = !inne;
+      forrige = pkt;
+    }
+  }
+  return inne;
+}
+
+// Tekstspalten er smal med vilje. På referanseplakaten er den rundt 23 tegn
+// bred, og det er ikke en tilfeldighet: alt som blir bredere her, blir borte
+// fra kartet. Blokka la beslag på 196 × 192 mm før den ble strammet inn —
+// nesten fire tideler av arket i begge retninger — og det var kartet som
+// betalte.
 const T = {
   tittel: 24,          // versalhøyden på referansen er 17,3 mm
+  tittelMin: 15,       // lange bynavn får mindre skrift framfor bredere felt
   tittel1: 40,         // grunnlinje, fra arkets overkant
   tittel2: 62,
   brod: 7.6,
   brodStart: 84,       // grunnlinje for første brødtekstlinje
   linje: 11.2,
-  avsnitt: 29.9,       // fra siste linje i et avsnitt til første i neste
-  luftHoyre: 20,       // hvitt felt utover den lengste linjen
-  luftUnder: 22,       // hvitt felt under siste linje
+  avsnitt: 21,         // fra siste linje i et avsnitt til første i neste
+  regel: 5.4,          // linjen i foten som sier terskelen
+  spalte: 100,         // største tekstbredde; referansen ligger rundt her
+  luftHoyre: 14,       // hvitt felt utover den lengste linjen
+  luftUnder: 15,       // hvitt felt under siste linje
 };
+
+/** Tittelskrift som holder bynavnet innenfor spalten. KRISTIANSAND er lang. */
+function tittelStr(tittel) {
+  const ord = [tittel.split(" og ")[0].toUpperCase(), "og " + (tittel.split(" og ")[1] || "omegn")];
+  const lengst = Math.max(...ord.map(o => o.length));
+  return Math.max(T.tittelMin, Math.min(T.tittel, (T.spalte + 18) / (lengst * BRED * 1.1)));
+}
+
+/** Bryter en setning på ordgrenser innenfor spaltebredden. */
+function bryt(tekst, str, bredde_ = T.spalte) {
+  const ut = [];
+  let linje = "";
+  for (const ord of String(tekst).split(" ")) {
+    const kandidat = linje ? linje + " " + ord : ord;
+    if (linje && bredde(kandidat, str) > bredde_) { ut.push(linje); linje = ord; }
+    else linje = kandidat;
+  }
+  if (linje) ut.push(linje);
+  return ut;
+}
 
 /** Brødteksten som avsnitt. Målt før den tegnes, så feltet bak kan passe. */
 function brodtekstAvsnitt(d) {
@@ -125,15 +169,9 @@ function brodtekstAvsnitt(d) {
     ? `${(d.folketall / 1e6).toLocaleString("nb-NO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} millioner innbyggere,`
     : `${nf.format(d.folketall)} innbyggere,`;
   return [
-    // Regelen står på plakaten. Terskelen er ikke den samme overalt — i nord
-    // ligger omlandet lenger unna — og da må hver plakat si sin egen.
-    [`Kartet viser ${d.senternavn} og de ${nf.format(n)}`,
-     `kommunene som ligger under ${Math.round(d.terskelMin)} minutter`,
-     "med bil fra byen."],
-    ["I disse kommunene bor det",
-     mengde,
-     `dvs. ${d.andelAvNorge.toLocaleString("nb-NO")} prosent av Norges`,
-     "befolkning."],
+    { str: T.brod, linjer: bryt(`Kartet viser ${d.senternavn} og de ${nf.format(n)} kommunene som omkranser byen.`, T.brod) },
+    { str: T.brod, linjer: ["I disse kommunene bor det", mengde,
+      ...bryt(`dvs. ${d.andelAvNorge.toLocaleString("nb-NO")} prosent av Norges befolkning.`, T.brod)] },
   ];
 }
 
@@ -142,11 +180,12 @@ function brodtekstLinjer(d) {
   const ut = [];
   let y = T.brodStart;
   for (const avsnitt of brodtekstAvsnitt(d)) {
-    for (const l of avsnitt) {
-      ut.push({ tekst: l, y });
-      y += T.linje;
+    const h = avsnitt.str * 1.47;
+    for (const l of avsnitt.linjer) {
+      ut.push({ tekst: l, y, str: avsnitt.str, grå: !!avsnitt.grå });
+      y += h;
     }
-    y += T.avsnitt - T.linje;
+    y += T.avsnitt - h;
   }
   return ut;
 }
@@ -162,13 +201,75 @@ export function byggPlakat(d, valg = {}) {
   const [lx0, ly0, lx1, ly1] = d.landbbox;
   const bw = lx1 - lx0, bh = ly1 - ly0;
   const omr = { x: ARK.marg, y: ARK.marg, b: ARK.b - 2 * ARK.marg, h: ARK.h - 2 * ARK.marg - FOT };
-  const s = Math.min(omr.b / bw, omr.h / bh);
-  // Kartet skyves mot høyre og ned i den slakken som finnes, i stedet for å
-  // sentreres. Da blir hjørnet til tittelen og brødteksten fritt uten at
-  // kartet må krympes. Er det ingen slakk, finnes det en hvit bunn under
-  // teksten som reserve.
-  const offX = omr.x + (omr.b - bw * s) * 0.95;
-  const offY = omr.y + (omr.h - bh * s) * 0.85;
+
+  // Tittelfeltet måles før kartet plasseres, for det er feltet kartet skal
+  // styre unna. Hel hvit bunn: en halvgjennomsiktig flate over sjøen leser
+  // som en boks man har glemt å fjerne, en hel hvit som et felt noen har valgt.
+  const tittelLinjer = d.tittel.split(" og ");
+  const tStr = tittelStr(d.tittel);
+  const brod = brodtekstLinjer(d);
+  const tb = {
+    x: 0, y: 0,
+    w: ARK.marg + Math.max(bredde(tittelLinjer[0].toUpperCase(), tStr) * 1.1,
+      bredde("og " + (tittelLinjer[1] || "omegn"), tStr) * 1.1,
+      ...brod.map(l => bredde(l.tekst, l.str))) + T.luftHoyre,
+    h: brod[brod.length - 1].y + T.luftUnder,
+  };
+
+  // Kartet skal være så stort som mulig OG la tittelen stå fri. De to kravene
+  // trekker hver sin vei, så plasseringen løses i stedet for å gjettes.
+  //
+  // Nøkkelen er en trapp bygd av landets egne punkter: for hver høyde ned fra
+  // toppen, hvor langt til venstre rekker landet? Trappa bygges én gang, og
+  // da kan spørsmålet «klarer kartet tittelen ved denne målestokken og denne
+  // plasseringen?» besvares med et oppslag i stedet for å gå gjennom hele
+  // kysten på nytt for hvert forsøk.
+  const pkt = [];
+  for (const k of d.kommuner) for (const ring of k.ring) for (const [x, y] of ring) {
+    pkt.push([ly1 - y, x - lx0]);           // [ned fra toppen, inn fra venstre]
+  }
+  pkt.sort((a, b) => a[0] - b[0]);
+  const trappV = new Float64Array(pkt.length);
+  const trappU = new Float64Array(pkt.length);
+  let lavest = Infinity;
+  for (let i = 0; i < pkt.length; i++) {
+    lavest = Math.min(lavest, pkt[i][1]);
+    trappV[i] = pkt[i][0];
+    trappU[i] = lavest;                     // minste innrykk ned til denne høyden
+  }
+  /** Hvor langt inn fra venstre rekker landet, i de øverste V millimeterne? */
+  const innrykk = V => {
+    if (!pkt.length || V <= trappV[0]) return Infinity;   // landet når ikke opp
+    let lo = 0, hi = trappV.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (trappV[m] <= V) lo = m; else hi = m - 1; }
+    return trappU[lo];
+  };
+
+  // Tittelfeltet med litt klaring. Et navn eller en kyststripe som så vidt
+  // stikker innunder feltet ser ut som en feil, ikke som en knapp beslutning.
+  const KLAR = 5;
+  const sperre = { b: tb.w + KLAR, h: tb.h + KLAR };
+
+  // Største målestokk som går opp. Full størrelse først, så nedover i små
+  // steg — ett steg er under en prosent, så kartet krymper aldri mer enn det
+  // tittelen faktisk krever.
+  const sMaks = Math.min(omr.b / bw, omr.h / bh);
+  let s = sMaks, offX = omr.x, offY = omr.y;
+  for (let i = 0; i <= 40; i++) {
+    const prøv = sMaks * (1 - i * 0.0075);
+    const slakkX = omr.b - bw * prøv, slakkY = omr.h - bh * prøv;
+    let best = null;
+    // Først den plasseringen vi helst vil ha, så stadig lenger ned
+    for (const by of [0.85, 0.9, 0.95, 1.0]) {
+      const y = omr.y + slakkY * by;
+      const V = (sperre.h - y) / prøv;
+      // Hvor langt til høyre må kartet skyves for at landet skal gå klar?
+      const kreverX = V <= 0 ? -Infinity : sperre.b - prøv * innrykk(V);
+      const x = Math.max(omr.x + slakkX * 0.95, kreverX);
+      if (x <= omr.x + slakkX + 0.01) { best = { x, y }; break; }
+    }
+    if (best) { s = prøv; offX = best.x; offY = best.y; break; }
+  }
   const pt = ([x, y]) => [offX + (x - lx0) * s, offY + (ly1 - y) * s];
 
   const id = `sr${d.senter}`;
@@ -192,58 +293,112 @@ export function byggPlakat(d, valg = {}) {
     ut += `<path d="${k.ring.map(r => ringTilSti(r, pt)).join(" ")}" fill="${farge}" fill-rule="evenodd"/>`;
   }
   ut += `</g>`;
+  ut += `<!--STREKER-->`;
 
   // Navn, og folketall for senteret og den innerste sonen — som på
   // referanseplakaten, der tallet står der tilknytningen er sterkest.
   const legX = ARK.b - ARK.marg - 62, legY = ARK.h - FOT - 48;
   const lb = legendeBoks(legX, legY);
-  // Tittelfeltet måles av teksten, ikke satt til en fast kvadrant. Hel hvit:
-  // en halvgjennomsiktig flate over sjøen leser som en boks man har glemt å
-  // fjerne, mens en hel hvit leser som et felt noen har valgt.
-  const tittelLinjer = d.tittel.split(" og ");
-  const brod = brodtekstLinjer(d);
-  const tb = {
-    x: 0, y: 0,
-    w: ARK.marg + Math.max(bredde(tittelLinjer[0].toUpperCase(), T.tittel) * 1.1,
-      bredde("og " + (tittelLinjer[1] || "omegn"), T.tittel) * 1.1,
-      ...brod.map(l => bredde(l.tekst, T.brod))) + T.luftHoyre,
-    h: brod[brod.length - 1].y + T.luftUnder,
-  };
   // Tittelblokka og legenden er opptatt plass; navnene må styre unna begge,
   // ellers blir de skåret av de hvite bunnene som tegnes oppå dem.
-  // Litt klaring rundt de opptatte feltene: et navn som så vidt stikker
-  // utenfor kanten blir skrapet av, og ser ut som en feil.
   const KLARING = 4;
   const opptatt = [lb, tb].map(t => ({
     x: t.x - KLARING, y: t.y - KLARING, w: t.w + 2 * KLARING, h: t.h + 2 * KLARING,
   }));
-  const satt = [];
+
+  // Hvert navn skal fram. Et kart der åtte av 45 kommuner står unavngitt er
+  // ikke et kart leseren kan bruke, så navnet får tre forsøk i tur:
+  //
+  //   1. Befolkningstyngdepunktet, der navnet helst skal stå.
+  //   2. Andre punkter inne i SAMME kommune, i ring utover. Kravet om at
+  //      punktet er inne i kommunen er det som gjør flyttingen ærlig — et
+  //      navn som sklir over på naboflata peker på feil kommune.
+  //   3. Fritt punkt utenfor, med hårtynn henvisningsstrek tilbake. Det er
+  //      løsningen for småkommuner som Giske og Randaberg, der flata rett
+  //      og slett er mindre enn ordet.
+  //
+  // Senteret settes først og vikes aldri for noen; det er plakatens emne.
   if (visNavn) {
-    const sortert = [...d.kommuner].sort((a, b) => b.folketall - a.folketall);
+    const satt = [];
+    const streker = [];
+    // Etikettens faktiske rektangel. Teksten er ikke sentrert om grunnlinjen
+    // — den henger under den, og et folketall henger under igjen. Regnet som
+    // sentrert ble overlapp målt for lavt, og navnene la seg oppå hverandre
+    // i Oslos kjerne selv om testen sa at det var klart.
+    const LUFTEN = 0.8;
+    const boks = (x, y, b, str, medTall) => ({
+      x: x - b / 2 - LUFTEN, y: y - str * 0.78 - LUFTEN,
+      w: b + 2 * LUFTEN, h: str * (medTall ? 2.1 : 1.05) + 2 * LUFTEN,
+    });
+    const krasj = (a, t) => a.x < t.x + t.w && a.x + a.w > t.x && a.y < t.y + t.h && a.y + a.h > t.y;
+    const ledig = (x, y, b, str, medTall) => {
+      const a = boks(x, y, b, str, medTall);
+      return a.x >= ARK.marg - 3 && a.x + a.w <= ARK.b - ARK.marg + 3 &&
+        a.y >= ARK.marg - 3 && a.y + a.h <= ARK.h - FOT - ARK.marg + 3 &&
+        !opptatt.some(t => krasj(a, t)) && !satt.some(t => krasj(a, t));
+    };
+
+    const sortert = [...d.kommuner].sort((a, b) =>
+      (a.sone === 0 ? -1 : b.sone === 0 ? 1 : 0) || b.folketall - a.folketall);
+
     for (const k of sortert) {
       const [x0, y0] = pt([k.x, k.y]);
       const erSenter = k.sone === 0;
-      const str = erSenter ? 10 : 7.4;
       const medTall = visTall && k.sone <= 1;
-      const b = Math.max(bredde(k.navn, str), medTall ? bredde(tusen(k.folketall), str) : 0) + 2;
-      const h = medTall ? str * 2.1 : str * 1.1;
-      // Dra navnet innenfor arket. Uten dette blir et navn ute i kanten
-      // skåret av papirkanten, og et halvt ord ser ut som en feil.
-      // Flyttingen er noen millimeter, så navnet blir værende på sin egen
-      // flate; blir det dratt lenger enn det, droppes det i stedet.
-      const x = Math.min(Math.max(x0, ARK.marg + b / 2), ARK.b - ARK.marg - b / 2);
-      const y = Math.min(Math.max(y0, ARK.marg + str), ARK.h - FOT - ARK.marg);
-      if (Math.abs(x - x0) > b / 2 || Math.abs(y - y0) > h) continue;
-      if (opptatt.some(t => x - b / 2 < t.x + t.w && x + b / 2 > t.x &&
-        y - h < t.y + t.h && y + h > t.y)) continue;
-      if (satt.some(t => Math.abs(t.x - x) < (t.b + b) / 2 && Math.abs(t.y - y) < (t.h + h) / 2)) continue;
-      satt.push({ x, y, b, h });
-      const a1 = `x="${r1(x)}" y="${r1(y)}" font-size="${str}" text-anchor="middle" font-weight="${erSenter ? 600 : 400}"`;
-      ut += medGlorie(a1, esc(k.navn), F.ink, erSenter ? 2 : 1.5);
-      if (medTall) {
-        const a2 = `x="${r1(x)}" y="${r1(y + str * 1.05)}" font-size="${str}" text-anchor="middle" font-weight="${erSenter ? 600 : 400}"`;
-        ut += medGlorie(a2, tusen(k.folketall), F.ink, erSenter ? 2 : 1.5);
+      // Små flater får mindre skrift før de får strek. En halv punktstørrelse
+      // ned er rimeligere enn en strek tvers over kartet.
+      for (const str of erSenter ? [10] : [7.4, 6.4, 5.6]) {
+        const b = Math.max(bredde(k.navn, str), medTall ? bredde(tusen(k.folketall), str) : 0) + 2;
+        let plass = null;
+
+        if (ledig(x0, y0, b, str, medTall) && (erSenter || iKommune(k, pt, x0, y0))) {
+          plass = { x: x0, y: y0 };
+        } else if (!erSenter) {
+          // Ring utover, åtte retninger, til og med 18 mm fra tyngdepunktet
+          ute: for (const r of [4, 7, 10, 14, 18]) {
+            for (let i = 0; i < 8; i++) {
+              const v = i * Math.PI / 4;
+              const x = x0 + Math.cos(v) * r, y = y0 + Math.sin(v) * r * 0.7;
+              if (iKommune(k, pt, x, y) && ledig(x, y, b, str, medTall)) { plass = { x, y }; break ute; }
+            }
+          }
+        }
+        if (plass) {
+          satt.push(boks(plass.x, plass.y, b, str, medTall));
+          tegn(k, plass.x, plass.y, str, erSenter, medTall);
+          break;
+        }
+        // Siste skriftstørrelse: ut av flata, med strek tilbake til den
+        if (str === 5.6) {
+          const b2 = bredde(k.navn, 5.6) + 2;
+          ute2: for (const r of [22, 28, 34, 42, 52, 64]) {
+            for (let i = 0; i < 12; i++) {
+              const v = i * Math.PI / 6;
+              const x = x0 + Math.cos(v) * r, y = y0 + Math.sin(v) * r * 0.7;
+              if (!ledig(x, y, b2, 5.6, false)) continue;
+              satt.push(boks(x, y, b2, 5.6, false));
+              streker.push([x0, y0, x - Math.cos(v) * 2.5, y - Math.sin(v) * 2.0]);
+              tegn(k, x, y, 5.6, false, false);
+              break ute2;
+            }
+          }
+        }
       }
+    }
+    // Strekene legges under navnene, men over flatene
+    if (streker.length) {
+      ut = ut.replace("<!--STREKER-->", streker.map(([ax, ay, bx, by]) =>
+        `<line x1="${r1(ax)}" y1="${r1(ay)}" x2="${r1(bx)}" y2="${r1(by)}" ` +
+        `stroke="${F.ink2}" stroke-width="0.3" opacity="0.65"/>`).join(""));
+    }
+  }
+
+  function tegn(k, x, y, str, erSenter, medTall) {
+    const a1 = `x="${r1(x)}" y="${r1(y)}" font-size="${str}" text-anchor="middle" font-weight="${erSenter ? 600 : 400}"`;
+    ut += medGlorie(a1, esc(k.navn), F.ink, erSenter ? 2 : 1.5);
+    if (medTall) {
+      const a2 = `x="${r1(x)}" y="${r1(y + str * 1.05)}" font-size="${str}" text-anchor="middle" font-weight="${erSenter ? 600 : 400}"`;
+      ut += medGlorie(a2, tusen(k.folketall), F.ink, erSenter ? 2 : 1.5);
     }
   }
 
@@ -260,16 +415,22 @@ export function byggPlakat(d, valg = {}) {
   ut += `<rect x="${r1(tb.x)}" y="${r1(tb.y)}" width="${r1(tb.w)}" height="${r1(tb.h)}" fill="#ffffff"/>`;
   const tx = ARK.marg;
   const deler = d.tittel.split(" og ");
-  ut += `<text x="${tx}" y="${T.tittel1}" font-size="${T.tittel}" font-weight="300" letter-spacing="0.4" fill="${F.ink}">${esc(deler[0].toUpperCase())}</text>`;
-  ut += `<text x="${tx}" y="${T.tittel2}" font-size="${T.tittel}" font-weight="300" letter-spacing="0.4" fill="${F.ink}">og ${esc(deler[1] || "omegn")}</text>`;
+  ut += `<text x="${tx}" y="${T.tittel1}" font-size="${r1(tStr)}" font-weight="300" letter-spacing="0.4" fill="${F.ink}">${esc(deler[0].toUpperCase())}</text>`;
+  ut += `<text x="${tx}" y="${T.tittel2}" font-size="${r1(tStr)}" font-weight="300" letter-spacing="0.4" fill="${F.ink}">og ${esc(deler[1] || "omegn")}</text>`;
 
   for (const l of brod) {
-    ut += `<text x="${tx}" y="${r1(l.y)}" font-size="${T.brod}" fill="${F.ink}">${esc(l.tekst)}</text>`;
+    ut += `<text x="${tx}" y="${r1(l.y)}" font-size="${r1(l.str)}" fill="${l.grå ? F.ink2 : F.ink}">${esc(l.tekst)}</text>`;
   }
 
   ut += legende(d, legX, legY);
 
   ut += `<text x="${tx}" y="${r1(ARK.h - ARK.marg + 2)}" font-size="9" font-weight="600" fill="${F.ink}">www.ssb.no</text>`;
+  // Regelen står i foten, ikke i tittelblokka. Terskelen er ikke den samme
+  // overalt — i nord ligger omlandet lenger unna — så hver plakat må si sin
+  // egen; men den hører hjemme sammen med kilde og metode, ikke oppe i
+  // ingressen der den stjeler kartplass.
+  ut += `<text x="${tx}" y="${r1(ARK.h - ARK.marg - 9)}" font-size="${T.regel}" fill="${F.ink2}">` +
+    `Omegn er her kommunene som ligger under ${Math.round(d.terskelMin)} minutter med bil fra ${esc(d.senternavn)}.</text>`;
   ut += `<text x="${r1(ARK.b - ARK.marg)}" y="${r1(ARK.h - ARK.marg + 2)}" font-size="4.4" text-anchor="end" fill="${F.ink2}">` +
     `Kilde: SSB, folkemengde 1.1.2026 og pendlingsstrømmer 2025 (tabell 03321). Kart: Kartverket. Kjøretid: OSRM på OpenStreetMap.</text>`;
   ut += `</svg>`;
