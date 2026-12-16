@@ -105,6 +105,73 @@ function legende(d, x, y) {
 // Typografien er målt av SSBs egen «Oslo og omegn», omregnet til arkets
 // millimeter. Luften er ikke pynt: det er den som skiller tittelfeltet fra
 // kartet uten at det trengs en ramme.
+/** Flateinnhold med skolisseformelen, i arkets millimeter. */
+function ringAreal(ring, pt) {
+  let a = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const p1 = pt(ring[j]), p2 = pt(ring[i]);
+    a += p1[0] * p2[1] - p2[0] * p1[1];
+  }
+  return Math.abs(a) / 2;
+}
+
+/** Korteste avstand fra punktet til ringens kant. */
+function avstandTilKant(ring, pt, x, y) {
+  let min = Infinity;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, ay] = pt(ring[j]), [bx, by] = pt(ring[i]);
+    const dx = bx - ax, dy = by - ay;
+    const l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
+    const qx = ax + t * dx - x, qy = ay + t * dy - y;
+    min = Math.min(min, Math.sqrt(qx * qx + qy * qy));
+  }
+  return min;
+}
+
+/**
+ * Hvor navnet hører hjemme: det punktet på kommunens STØRSTE landmasse som
+ * ligger lengst fra kanten.
+ *
+ * Befolkningstyngdepunktet er riktig til å måle avstand med, men feil til å
+ * sette navn etter. Stavanger strekker seg nordover gjennom Rennesøy og
+ * Finnøy, og tyngdepunktet havner da ute i sjøen mellom øyene — navnet sto
+ * oppe blant holmene i stedet for på byen. Et navn skal ligge på flata si.
+ *
+ * Grovt rutenett først, så en finere runde rundt den beste ruta. Det er
+ * billigere enn å lete tett over hele flata, og nøyaktig nok: navnet skal
+ * ligge godt innenfor, ikke på millimeteren.
+ */
+function ankerPunkt(k, pt) {
+  let storst = null, storstA = -1;
+  for (const ring of k.ring) {
+    if (ring.length < 3) continue;
+    const a = ringAreal(ring, pt);
+    if (a > storstA) { storstA = a; storst = ring; }
+  }
+  if (!storst) return null;
+  const pkt = storst.map(pt);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of pkt) {
+    x0 = Math.min(x0, x); y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+  }
+  let best = null, bestD = -1;
+  const let_ = (fx0, fy0, fx1, fy1, n) => {
+    for (let i = 1; i < n; i++) for (let j = 1; j < n; j++) {
+      const x = fx0 + (fx1 - fx0) * i / n, y = fy0 + (fy1 - fy0) * j / n;
+      if (!iKommune(k, pt, x, y)) continue;
+      const dist = avstandTilKant(storst, pt, x, y);
+      if (dist > bestD) { bestD = dist; best = [x, y]; }
+    }
+  };
+  let_(x0, y0, x1, y1, 12);
+  if (!best) return null;
+  const r = Math.max((x1 - x0), (y1 - y0)) / 12;
+  let_(best[0] - r, best[1] - r, best[0] + r, best[1] + r, 6);
+  return best;
+}
+
 /** Er punktet inne i kommunen? Partallsregelen over alle ringene dens. */
 function iKommune(k, pt, x, y) {
   let inne = false;
@@ -342,7 +409,11 @@ export function byggPlakat(d, valg = {}) {
       (a.sone === 0 ? -1 : b.sone === 0 ? 1 : 0) || b.folketall - a.folketall);
 
     for (const k of sortert) {
-      const [x0, y0] = pt([k.x, k.y]);
+      // Navnet settes etter flata, ikke etter tyngdepunktet. Faller
+      // tyngdepunktet utenfor — som i Stavangers øyrike — brukes største
+      // landmasse i stedet.
+      const tyngde = pt([k.x, k.y]);
+      const [x0, y0] = iKommune(k, pt, tyngde[0], tyngde[1]) ? tyngde : (ankerPunkt(k, pt) ?? tyngde);
       const erSenter = k.sone === 0;
       const medTall = visTall && k.sone <= 1;
       // Små flater får mindre skrift før de får strek. En halv punktstørrelse
@@ -351,10 +422,10 @@ export function byggPlakat(d, valg = {}) {
         const b = Math.max(bredde(k.navn, str), medTall ? bredde(tusen(k.folketall), str) : 0) + 2;
         let plass = null;
 
-        if (ledig(x0, y0, b, str, medTall) && (erSenter || iKommune(k, pt, x0, y0))) {
+        if (ledig(x0, y0, b, str, medTall) && iKommune(k, pt, x0, y0)) {
           plass = { x: x0, y: y0 };
-        } else if (!erSenter) {
-          // Ring utover, åtte retninger, til og med 18 mm fra tyngdepunktet
+        } else {
+          // Ring utover, åtte retninger, til og med 18 mm fra ankeret
           ute: for (const r of [4, 7, 10, 14, 18]) {
             for (let i = 0; i < 8; i++) {
               const v = i * Math.PI / 4;
