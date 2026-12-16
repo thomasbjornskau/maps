@@ -105,6 +105,15 @@ snittegning av kartet, og tallet står skrevet ved hvert belte.
 
 Paletten er ColorBrewer YlOrRd.
 
+Legenden sier «Folkemengde per belte». Tallene stiger ikke jevnt innover —
+sone 3 i Osloregionen har færre innbyggere enn sone 4 — og det er riktig.
+Hvert tall hører til sitt belte, ikke til summen innenfor.
+
+Typografien er målt av referanseplakaten og regnet om til arkets millimeter:
+tittelen 24 mm med grunnlinjer på 40 og 62 mm, brødteksten 7,6 mm med 11,2 mm
+mellom linjene og 29,9 mm mellom avsnittene. Luften er ikke pynt — det er den
+som skiller tittelfeltet fra kartet uten at det trengs en ramme.
+
 ## Forbehold
 
 - **Reisetidsmerkene er tomme.** Tidene på referanseplakaten er togtider, og

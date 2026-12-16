@@ -73,7 +73,7 @@ function legende(d, x, y) {
   const R = 30, dr = R / soner.length;
   let s = `<rect x="${r1(x - R - 6)}" y="${r1(y - R - 16)}" width="${r1(2 * R + 70)}" ` +
     `height="${r1(2 * R + 24)}" fill="#ffffff" opacity="0.9"/>`;
-  s += `<text x="${r1(x - R)}" y="${r1(y - R - 8)}" font-size="7" font-weight="600" fill="${F.ink}">Folkemengde 1. januar 2026</text>`;
+  s += `<text x="${r1(x - R)}" y="${r1(y - R - 8)}" font-size="7" font-weight="600" fill="${F.ink}">Folkemengde per belte, 1.1.2026</text>`;
   // Ytterst først, så de indre tegnes oppå
   [...soner].reverse().forEach((sone, i) => {
     const rad = R - i * dr;
@@ -95,22 +95,50 @@ function legende(d, x, y) {
   return s;
 }
 
-/** Brødteksten, delt i linjer. Målt før den tegnes, så feltet bak kan passe. */
-function brodtekstLinjer(d) {
+// Typografien er målt av SSBs egen «Oslo og omegn», omregnet til arkets
+// millimeter. Luften er ikke pynt: det er den som skiller tittelfeltet fra
+// kartet uten at det trengs en ramme.
+const T = {
+  tittel: 24,          // versalhøyden på referansen er 17,3 mm
+  tittel1: 40,         // grunnlinje, fra arkets overkant
+  tittel2: 62,
+  brod: 7.6,
+  brodStart: 84,       // grunnlinje for første brødtekstlinje
+  linje: 11.2,
+  avsnitt: 29.9,       // fra siste linje i et avsnitt til første i neste
+  luftHoyre: 20,       // hvitt felt utover den lengste linjen
+  luftUnder: 22,       // hvitt felt under siste linje
+};
+
+/** Brødteksten som avsnitt. Målt før den tegnes, så feltet bak kan passe. */
+function brodtekstAvsnitt(d) {
   const n = d.kommuner.length - 1;
   // Folketallet skrives i millioner når det er over én, ellers i hele tall
   const mengde = d.folketall >= 1e6
     ? `${(d.folketall / 1e6).toLocaleString("nb-NO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} millioner innbyggere,`
     : `${nf.format(d.folketall)} innbyggere,`;
   return [
-    `Kartet viser ${d.senternavn} og de ${nf.format(n)}`,
-    "kommunene som omkranser byen.",
-    "",
-    "I disse kommunene bor det",
-    mengde,
-    `dvs. ${d.andelAvNorge.toLocaleString("nb-NO")} prosent av Norges`,
-    "befolkning.",
+    [`Kartet viser ${d.senternavn} og de ${nf.format(n)}`,
+     "kommunene som omkranser byen."],
+    ["I disse kommunene bor det",
+     mengde,
+     `dvs. ${d.andelAvNorge.toLocaleString("nb-NO")} prosent av Norges`,
+     "befolkning."],
   ];
+}
+
+/** Grunnlinjen til hver brødtekstlinje, med ekstra luft mellom avsnittene. */
+function brodtekstLinjer(d) {
+  const ut = [];
+  let y = T.brodStart;
+  for (const avsnitt of brodtekstAvsnitt(d)) {
+    for (const l of avsnitt) {
+      ut.push({ tekst: l, y });
+      y += T.linje;
+    }
+    y += T.avsnitt - T.linje;
+  }
+  return ut;
 }
 
 export function byggPlakat(d, valg = {}) {
@@ -166,13 +194,19 @@ export function byggPlakat(d, valg = {}) {
   const brod = brodtekstLinjer(d);
   const tb = {
     x: 0, y: 0,
-    w: ARK.marg + Math.max(bredde(tittelLinjer[0].toUpperCase(), 31) * 1.08,
-      ...brod.map(l => bredde(l, 7.6))) + 10,
-    h: ARK.marg + 56 + brod.length * 9.6,
+    w: ARK.marg + Math.max(bredde(tittelLinjer[0].toUpperCase(), T.tittel) * 1.1,
+      bredde("og " + (tittelLinjer[1] || "omegn"), T.tittel) * 1.1,
+      ...brod.map(l => bredde(l.tekst, T.brod))) + T.luftHoyre,
+    h: brod[brod.length - 1].y + T.luftUnder,
   };
   // Tittelblokka og legenden er opptatt plass; navnene må styre unna begge,
   // ellers blir de skåret av de hvite bunnene som tegnes oppå dem.
-  const opptatt = [lb, tb];
+  // Litt klaring rundt de opptatte feltene: et navn som så vidt stikker
+  // utenfor kanten blir skrapet av, og ser ut som en feil.
+  const KLARING = 4;
+  const opptatt = [lb, tb].map(t => ({
+    x: t.x - KLARING, y: t.y - KLARING, w: t.w + 2 * KLARING, h: t.h + 2 * KLARING,
+  }));
   const satt = [];
   if (visNavn) {
     const sortert = [...d.kommuner].sort((a, b) => b.folketall - a.folketall);
@@ -209,13 +243,12 @@ export function byggPlakat(d, valg = {}) {
   ut += `<rect x="${r1(tb.x)}" y="${r1(tb.y)}" width="${r1(tb.w)}" height="${r1(tb.h)}" fill="#ffffff"/>`;
   const tx = ARK.marg;
   const deler = d.tittel.split(" og ");
-  ut += `<text x="${tx}" y="${ARK.marg + 25}" font-size="31" font-weight="300" letter-spacing="0.4" fill="${F.ink}">${esc(deler[0].toUpperCase())}</text>`;
-  ut += `<text x="${tx}" y="${ARK.marg + 50}" font-size="31" font-weight="300" letter-spacing="0.4" fill="${F.ink}">og ${esc(deler[1] || "omegn")}</text>`;
+  ut += `<text x="${tx}" y="${T.tittel1}" font-size="${T.tittel}" font-weight="300" letter-spacing="0.4" fill="${F.ink}">${esc(deler[0].toUpperCase())}</text>`;
+  ut += `<text x="${tx}" y="${T.tittel2}" font-size="${T.tittel}" font-weight="300" letter-spacing="0.4" fill="${F.ink}">og ${esc(deler[1] || "omegn")}</text>`;
 
-  brod.forEach((l, i) => {
-    if (!l) return;
-    ut += `<text x="${tx}" y="${r1(ARK.marg + 66 + i * 9.6)}" font-size="7.6" fill="${F.ink}">${esc(l)}</text>`;
-  });
+  for (const l of brod) {
+    ut += `<text x="${tx}" y="${r1(l.y)}" font-size="${T.brod}" fill="${F.ink}">${esc(l.tekst)}</text>`;
+  }
 
   ut += legende(d, legX, legY);
 
