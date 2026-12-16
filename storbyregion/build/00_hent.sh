@@ -8,7 +8,7 @@ A="https://data.ssb.no/api/pxwebapi/v2/tables"
 echo "Pendlingsstrømmer til de åtte regionsentrene (SSB tabell 03321) …"
 curl -fsS -o pendling.csv "$A/03321/data?lang=no&outputFormat=csv\
 &valueCodes%5BTid%5D=2025\
-&valueCodes%5BArbstedKomm%5D=0301,4601,5001,1103,4204,5501,1508,1804\
+&valueCodes%5BArbstedKomm%5D=0301,4601,5001,1103,4204,5501,1508,1804,3403,4003\
 &valueCodes%5BBokommuen%5D=*\
 &valueCodes%5BContentsCode%5D=Sysselsatte"
 

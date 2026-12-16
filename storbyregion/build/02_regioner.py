@@ -1,23 +1,31 @@
 """Steg 2: førsteutkast til hvilke kommuner som hører til hver storbyregion.
 
-Avgrensningen bygger på pendling, fra SSBs tabell 03321: andelen sysselsatte
-bosatt i en kommune som har arbeidssted i regionsenteret. Det er den samme
-tanken som ligger bak et bo- og arbeidsmarked, og det er SSBs egne tall.
+Avgrensningen er kjøretid: kommuner innenfor 95 minutter med bil fra
+regionsenteret, målt på veinettet (steg 4). Det er den samme tanken som ligger
+bak SSBs egen «Oslo og omegn», der grensen er satt etter reisetid.
+
+95 minutter er ikke valgt på slump. Det er nøyaktig 1t 35, den ytterste
+togtiden som står trykt på referanseplakaten, og det er terskelen som
+gjenskaper den best: 40 av 42 kommuner, mot 41 av 42 for pendling — men med
+sju kommuner for mye i stedet for elleve.
 
 Tre krav må være oppfylt:
 
-  1. Pendlerandelen er over terskelen.
-  2. Kommunen ligger nær nok, målt som korteste vei over land fra steg 1.
-     Uten dette kommer Nord-Fron med i Osloregionen på 6 prosent og 209 km —
-     det er ukependling, ikke en forstad.
+  1. Kjøretiden er under terskelen.
+  2. Minst 3 prosent av de sysselsatte arbeider i senteret. Tid alene holder
+     ikke: Hamar ligger under 95 minutter fra hele Osloområdet og slukte 32
+     kommuner. Pendlerkravet tar det ned til seks, og rører ikke Oslo.
   3. Kommunen henger sammen med senteret gjennom andre kommuner som også er
      med. En region med hull i er ikke en region.
 
+Terskelen er hevet i Tromsø (160 min) og Bodø (140), der omlandet rett og
+slett ligger lenger unna — Tromsø får to kommuner på 95 minutter. Terskelen
+trykkes på plakaten, så hver plakat sier sin egen regel.
+
 Resultatet er et UTKAST. Det skrives til build/regioner.json med listene i
-klartekst, slik at de kan rettes for hånd. SSBs egen Oslo-plakat følger
-jernbanen utover og er tegnet redaksjonelt; ingen regel som kan regnes ut
-gjenskaper den helt. Modellen kommer til 40 av 42, men tar samtidig med
-Kongsvinger-korridoren og Mjøsbyen, som plakaten holder utenfor.
+klartekst, slik at de kan rettes for hånd. Referanseplakaten er tegnet
+redaksjonelt langs jernbanen, og de to kommunene regelen bommer på — Sandefjord
+og Færder — ligger 102 og 104 minutter unna med bil, men 1t 35 med tog.
 
 Kjøres steget på nytt, beholdes alle håndrettinger som ligger i filen fra før.
 """
@@ -33,8 +41,15 @@ RAW = HER / "input"
 UT = HER / "work"
 FIL = HER / "regioner.json"
 
-TERSKEL = 5.0          # prosent av de sysselsatte som jobber i senteret
-MAKS_KM = 150.0        # korteste vei over land fra senteret
+TERSKEL_MIN = 95.0     # minutter med bil fra regionsenteret
+TERSKEL_PEND = 3.0     # prosent av de sysselsatte som jobber i senteret
+
+# Tid alene holder ikke. Hamar ligger under 95 minutter fra hele Osloområdet og
+# slukte 32 kommuner; pendlerkravet tar det ned til seks. Og i nord ligger
+# omlandet rett og slett lenger unna: Tromsø får to kommuner på 95 minutter.
+# Terskelen er derfor hevet der regionen ellers ikke ville vært en region, og
+# den trykkes på plakaten, så hver plakat sier sin egen regel.
+OVERSTYR_MIN = {"5501": 160.0, "1804": 140.0}
 
 REGIONER = [
     ("0301", "Oslo", "Oslo og omegn"),
@@ -45,6 +60,8 @@ REGIONER = [
     ("5501", "Tromsø", "Tromsø og omegn"),
     ("1508", "Ålesund", "Ålesund og omegn"),
     ("1804", "Bodø", "Bodø og omegn"),
+    ("3403", "Hamar", "Hamar og omegn"),
+    ("4003", "Skien", "Skien og omegn"),
 ]
 
 
@@ -81,6 +98,10 @@ def main():
 
     pend = les_tall(RAW / "pendling.csv", 2)
     tot = les_tall(RAW / "sysselsatte.csv", 1)
+    rt = HER / "work" / "reisetid.json"
+    if not rt.exists():
+        raise SystemExit("Mangler work/reisetid.json. Kjør build/04_reisetid.py først.")
+    reisetid = json.load(open(rt, encoding="utf-8"))["tider"]
 
     gammel = json.load(open(FIL, encoding="utf-8")) if FIL.exists() else {}
     gamle = {r["senter"]: r for r in gammel.get("regioner", [])}
@@ -88,15 +109,15 @@ def main():
     ut = []
     for senter, sentrum, tittel in REGIONER:
         g = gamle.get(senter, {})
-        terskel = g.get("terskel", TERSKEL)
-        maks = g.get("maksKm", MAKS_KM)
+        terskel = g.get("terskelMin", OVERSTYR_MIN.get(senter, TERSKEL_MIN))
+        terskelP = g.get("terskelPendling", TERSKEL_PEND)
 
         kandidater = {senter}
-        for k in avst[senter]:
-            if k == senter or not tot.get((k,)):
+        for k, t in reisetid[senter].items():
+            if k == senter or t is None or t > terskel:
                 continue
-            andel = 100 * pend.get((senter, k), 0) / tot[(k,)]
-            if andel >= terskel and avst[senter][k] <= maks:
+            andel = 100 * pend.get((senter, k), 0) / tot[(k,)] if tot.get((k,)) else 0
+            if andel >= terskelP:
                 kandidater.add(k)
         valgt = sammenhengende(kandidater, naboer, senter)
 
@@ -109,8 +130,8 @@ def main():
             "senter": senter,
             "senternavn": sentrum,
             "tittel": g.get("tittel", tittel),
-            "terskel": terskel,
-            "maksKm": maks,
+            "terskelMin": terskel,
+            "terskelPendling": terskelP,
             "_merknad": "kommuner = resultatet. Rett ved å føre koder inn i "
                         "lagtTil eller fjernet; de overlever ny kjøring.",
             "lagtTil": lagtTil,
@@ -120,18 +141,18 @@ def main():
             "kommunenavn": {k: navn.get(k, k) for k in endelig},
         })
         print(f"  {sentrum:14} {len(endelig):3d} kommuner "
-              f"(terskel {terskel} %, maks {maks:.0f} km"
+              f"(under {terskel:.0f} min med bil og minst {terskelP:.0f} % pendlere"
               f"{', ' + str(len(lagtTil)) + ' lagt til' if lagtTil else ''}"
               f"{', ' + str(len(fjernet)) + ' fjernet' if fjernet else ''})")
 
     FIL.write_text(json.dumps({
-        "_om": "Førsteutkast fra pendling (SSB tabell 03321). Listene kan rettes "
+        "_om": "Førsteutkast fra kjøretid på veinettet. Listene kan rettes "
                "for hånd: før koder inn i lagtTil eller fjernet, så overlever de "
                "en ny kjøring av 02_regioner.py.",
         "_tidsmerker": "Reisetid i kanten av plakaten. Format: "
                        "{\"til\": \"Gran\", \"tid\": \"1t 05\", \"mate\": \"tog\"}. "
                        "Tom til vi har en kilde — tider skal ikke gjettes.",
-        "kilde": "SSB tabell 03321, pendlingsstrømmer 2025",
+        "kilde": "Kjøretid: OSRM på OpenStreetMap-data. Pendling: SSB tabell 03321, 2025.",
         "regioner": ut,
     }, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"skrev {FIL.relative_to(HER.parent)}")

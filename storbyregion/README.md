@@ -1,10 +1,11 @@
 # Storbyregioner
 
-Åtte norske storbyregioner som plakat i 50 × 52 cm, etter mønster av SSBs egen
+Ti norske storbyregioner som plakat i 50 × 52 cm, etter mønster av SSBs egen
 «Oslo og omegn». Kommunene rundt byen, farget etter hvor tett de henger sammen
 med den. Last ned som PDF eller SVG.
 
-Oslo, Bergen, Trondheim, Stavanger, Kristiansand, Tromsø, Ålesund og Bodø.
+Oslo, Bergen, Trondheim, Stavanger, Kristiansand, Tromsø, Ålesund, Bodø,
+Hamar og Skien.
 
 ## Oppbygning
 
@@ -23,12 +24,13 @@ docs/                       nettstedet, publiseres med GitHub Pages
 build/
 ├── 00_hent.sh              pendlingstall fra SSB
 ├── felles.py               plakatens mål og generalisering
-├── 01_avstand.py           korteste vei over land mellom kommunesentra
+├── 01_avstand.py           korteste vei over land (brukt til sektorinndeling)
 ├── 02_regioner.py          førsteutkast til hvilke kommuner som er med
 ├── regioner.json           ← listene. Rett dem her.
 ├── 03_pakker.py            én datapakke per region
-├── qa_alle.mjs             bygger alle åtte og teller avvik
-├── test_kalibrering.py     avstandsmodellen mot kjøretidene på referanseplakaten
+├── 04_reisetid.py          ekte kjøretid på veinettet, fra OSRM
+├── qa_alle.mjs             bygger alle ti og teller avvik
+├── test_kalibrering.py     dokumenterer at avstandsmodellen ikke holdt
 ├── test_plakat.mjs         bygger utvalgte plakater til fil
 └── test_app.py             kjører appen i Chromium og kontrollerer PDF-en
 ```
@@ -39,6 +41,7 @@ og hentes ikke på nytt.
 ```bash
 bash build/00_hent.sh
 python build/01_avstand.py
+python build/04_reisetid.py      # krever at router.project-osrm.org er åpnet
 python build/02_regioner.py
 python build/03_pakker.py
 node build/qa_alle.mjs
@@ -51,43 +54,48 @@ Spørsmålet er hvilke kommuner som er «omegn». SSBs egen Oslo-plakat setter
 grensen etter reisetid, og har sju tider trykt i kanten: Oslo–Gran 1t 05,
 Oslo–Hønefoss 1t 20, Oslo–Sandefjord 1t 35 og fire til.
 
-**Første forsøk var å regne reisetid fra avstand.** Det gikk dårlig, og tallene
-viser hvorfor. Mot de sju tidene på plakaten gir både luftlinje og korteste vei
-over land R² rundt 0,6 og bommer 14 minutter på det verste punktet:
+**Første forsøk var å regne reisetid fra avstand.** Det gikk dårlig. Mot de sju
+tidene gir både luftlinje og korteste vei over land R² rundt 0,6 og bommer 14
+minutter på det verste punktet: Hønefoss ligger 43 km unna og tar 80 minutter,
+Sarpsborg ligger 78 km unna og tar 75.
 
-| | luftlinje | over land | fasit |
-|---|---|---|---|
-| Hønefoss | 43 km | 42 km | 80 min |
-| Sarpsborg | 78 km | 80 km | 75 min |
+**Forklaringen er at tidene er togtider** — én per banestrekning ut fra Oslo S.
+Toget til Hønefoss går om Roa.
 
-Hønefoss ligger nærmere enn Sarpsborg, men tar lengre tid. Ingen modell som
-bare kjenner avstand kan forklare det.
+**Andre forsøk var pendling**, fra SSBs tabell 03321. Den traff 41 av
+plakatens 42 kommuner, men tok med elleve til: Kongsvinger-korridoren og
+Mjøsbyen.
 
-**Forklaringen er at tidene er togtider.** De sju er én per banestrekning ut
-fra Oslo S — Gjøvikbanen, Hovedbanen, Bergensbanen, Sørlandsbanen,
-Vestfoldbanen, Østre linje, Østfoldbanen. Toget til Hønefoss går om Roa. Det er
-et godt grep på en plakat, og det er ikke noe en avstandsmodell kan gjenskape.
+**Det som står nå er ekte kjøretid på veinettet**, hentet fra OSRM på
+OpenStreetMap-data (`build/04_reisetid.py`), mellom befolkningstyngdepunktene.
+Den slår begge de andre:
 
-**Avgrensningen bygger derfor på pendling** i stedet, fra SSBs tabell 03321:
-andelen sysselsatte bosatt i en kommune som har arbeidssted i regionsenteret.
-Det er samme tanke som et bo- og arbeidsmarked, og det er SSBs egne tall. Tre
-krav må være oppfylt:
+| regel | antall | treff av 42 | mangler | for mye |
+|---|---|---|---|---|
+| pendlerandel ≥ 4,5 % | 52 | 41 | 1 | 11 |
+| kjøretid ≤ 95 min | 46 | 40 | 2 | 6 |
 
-1. Pendlerandelen er over terskelen (5 prosent).
-2. Kommunen ligger innenfor 150 km korteste vei over land. Uten dette kommer
-   Nord-Fron med i Osloregionen på 6 prosent og 209 km — det er ukependling,
-   ikke en forstad.
+**95 minutter er ikke valgt på slump.** Det er nøyaktig 1t 35, den ytterste
+togtiden på referanseplakaten. De to kommunene regelen bommer på er Sandefjord
+og Færder — 102 og 104 minutter med bil, men 1t 35 med tog. Grensen hans var
+jernbanens.
+
+Tre krav må være oppfylt:
+
+1. Kjøretiden er under terskelen.
+2. Minst 3 prosent av de sysselsatte arbeider i senteret. **Tid alene holder
+   ikke:** Hamar ligger under 95 minutter fra hele Osloområdet og slukte 32
+   kommuner. Pendlerkravet tar det ned til seks, og rører ikke Oslo.
 3. Kommunen henger sammen med senteret gjennom andre kommuner som er med.
 
-**Men regelen gjenskaper ikke plakaten helt.** For Oslo treffer den 40 av 42
-kommuner, og tar samtidig med tolv til: hele Kongsvinger-korridoren og
-Mjøsbyen. SSBs plakat følger jernbanen utover og er tegnet redaksjonelt.
+**Terskelen er ikke den samme overalt.** Tromsø får to kommuner på 95 minutter
+og Bodø fire — i nord ligger omlandet rett og slett lenger unna. Tromsø har
+derfor 160 minutter og Bodø 140. Terskelen trykkes på plakaten, så hver plakat
+sier sin egen regel i stedet for å skjule den.
 
-Derfor er `build/regioner.json` en **redigerbar liste**. Modellen gir et
-utkast; rettinger føres inn i `lagtTil` og `fjernet` og overlever en ny
-kjøring. Osloregionen er allerede rettet mot SSBs plakat: ni kommuner fjernet,
-Kongsberg og Modum lagt til. Summen blir da 2 215 tusen mot plakatens 2 198 —
-forskjellen er årgangen, 2026 mot 2025.
+`build/regioner.json` er en **redigerbar liste**. Rettinger i `lagtTil` og
+`fjernet` overlever en ny kjøring. Hamar, Løten og Stange er fjernet fra
+Osloregionen, fordi Hamar er senter i sin egen region her.
 
 ## Fargen er sone, ikke folketall
 
@@ -97,11 +105,12 @@ er oransje, Fredrikstad med 84 000 er blek gul. Fargen sier hvor tett kommunen
 henger sammen med byen; størrelsen står i stedet som tall ved navnet, og bare
 for senteret og den innerste sonen.
 
-Her er sonen pendlerandelen: over 30, 15 og 7 prosent, og under. Senteret er
-sin egen sone. Da hviler både avgrensningen og fargen på samme målestokk, og
-den nøstede sirkellegenden kan si hvor mange som bor i hvert belte. Sirklene er
-ikke arealproporsjonale med tallene og skal ikke leses som det — de er en
-snittegning av kartet, og tallet står skrevet ved hvert belte.
+Sonen er kjøretid: under 30 minutter, 30–60, 60–90 og over. Samme trinn på
+alle ti plakatene, så de kan leses mot hverandre. Senteret er sin egen sone. Da
+hviler både avgrensningen og fargen på samme målestokk, og den nøstede
+sirkellegenden kan si hvor mange som bor i hvert belte. Hvert belte er navngitt
+med sitt tidsintervall. Sirklene er ikke arealproporsjonale med tallene og skal
+ikke leses som det — de er en snittegning av kartet.
 
 Paletten er ColorBrewer YlOrRd.
 
@@ -116,21 +125,16 @@ som skiller tittelfeltet fra kartet uten at det trengs en ramme.
 
 ## Forbehold
 
-- **Reisetidsmerkene er tomme.** Tidene på referanseplakaten er togtider, og
-  det finnes ingen kilde til dem i byggemiljøet: alle rutetjenester er stengt
-  av nettverksinnstillingene. Et forsøk på å nå Enturs reiseplanlegger ble
-  stoppet av en automatisk sikkerhetssjekk. Merkene har plass i
-  `regioner.json` under `tidsmerker` og tegnes så snart de fylles ut.
-  Tider skal ikke gjettes.
-- **Tromsø og Ålesund har ingen jernbane.** Får de merker, må merkene si
-  hvilken reisemåte de gjelder.
-- **Vannstraffen i avstandsmodellen er ikke validert.** Oslo-plakaten har ingen
-  kryssing av betydning, så det finnes ingen målepunkter. Den betyr mest for
-  Bergen, Ålesund, Tromsø, Bodø og Stavanger. Modellen brukes bare som
-  avstandssperre på 150 km, ikke til å sette tider.
-- **Kristiansand og Bergen strekker seg langt** med dagens terskel — Valle og
-  Bygland opp Setesdal, Voss og Ulvik innover. Det gir mye tom plass på arket.
-  Juster terskelen per region i `regioner.json`.
+- **Reisetidsmerkene i kanten er tomme.** Tidene på referanseplakaten er
+  togtider. Kjøretidene finnes nå, men et merke som sier «1t 35» uten å si om
+  det er bil eller tog er verre enn ingen merke. De har plass i
+  `regioner.json` under `tidsmerker`.
+- **Kjøretiden måles mellom befolkningstyngdepunktene**, ikke mellom
+  kommunesentrene. For en kommune med spredt bosetting er det et snitt, ikke
+  en adresse.
+- **Ferjer og vinterstengte veier.** OSRM regner på et bilveinett med ferjer
+  som lenker, men uten rutetabell. Der ferja går to ganger om dagen, er den
+  reelle reisetiden en annen.
 - Antall kommuner som omkranser Oslo er lest av referanseplakaten til 42.
   Teksten på plakaten sier 43. Avviket er ikke oppklart.
 
@@ -141,6 +145,7 @@ som skiller tittelfeltet fra kartet uten at det trengs en ramme.
 | Folkemengde per kommune | SSB, 1.1.2026 | CC BY 4.0 |
 | Pendlingsstrømmer | SSB, tabell 03321, 2025 | CC BY 4.0 |
 | Kommunegrenser og sjø | Kartverket, 2024 | CC BY 4.0 |
+| Kjøretid på veinettet | OSRM på OpenStreetMap-data | ODbL |
 | Fargeskala | ColorBrewer, Cynthia Brewer og Mark Harrower | Apache 2.0 |
 | Open Sans | Steve Matteson | SIL OFL 1.1 |
 | jsPDF, svg2pdf.js | James Hall, yWorks | MIT |

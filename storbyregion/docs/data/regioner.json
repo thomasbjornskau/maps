@@ -4,57 +4,71 @@
    "senter": "0301",
    "senternavn": "Oslo",
    "tittel": "Oslo og omegn",
-   "kommuner": 43,
-   "folketall": 2215438
+   "kommuner": 45,
+   "folketall": 2155614
   },
   {
    "senter": "4601",
    "senternavn": "Bergen",
    "tittel": "Bergen og omegn",
-   "kommuner": 20,
-   "folketall": 482231
+   "kommuner": 11,
+   "folketall": 454710
   },
   {
    "senter": "5001",
    "senternavn": "Trondheim",
    "tittel": "Trondheim og omegn",
-   "kommuner": 15,
-   "folketall": 355381
+   "kommuner": 13,
+   "folketall": 365492
   },
   {
    "senter": "1103",
    "senternavn": "Stavanger",
    "tittel": "Stavanger og omegn",
    "kommuner": 13,
-   "folketall": 389133
+   "folketall": 389461
   },
   {
    "senter": "4204",
    "senternavn": "Kristiansand",
    "tittel": "Kristiansand og omegn",
-   "kommuner": 11,
-   "folketall": 220125
+   "kommuner": 14,
+   "folketall": 281128
   },
   {
    "senter": "5501",
    "senternavn": "Tromsø",
    "tittel": "Tromsø og omegn",
-   "kommuner": 6,
-   "folketall": 94322
+   "kommuner": 7,
+   "folketall": 102730
   },
   {
    "senter": "1508",
    "senternavn": "Ålesund",
    "tittel": "Ålesund og omegn",
-   "kommuner": 9,
-   "folketall": 119606
+   "kommuner": 11,
+   "folketall": 135007
   },
   {
    "senter": "1804",
    "senternavn": "Bodø",
    "tittel": "Bodø og omegn",
+   "kommuner": 7,
+   "folketall": 79159
+  },
+  {
+   "senter": "3403",
+   "senternavn": "Hamar",
+   "tittel": "Hamar og omegn",
    "kommuner": 6,
-   "folketall": 73085
+   "folketall": 125357
+  },
+  {
+   "senter": "4003",
+   "senternavn": "Skien",
+   "tittel": "Skien og omegn",
+   "kommuner": 8,
+   "folketall": 143105
   }
  ]
 }
