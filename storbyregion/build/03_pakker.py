@@ -82,7 +82,10 @@ def main():
            json.load(open(KP / "docs" / "data" / "kommuner.json"))["kommuner"]}
     pend = les_tall(RAW / "pendling.csv", 2)
     syss = les_tall(RAW / "sysselsatte.csv", 1)
-    avst = pickle.load(open(HER / "work" / "avstand.pkl", "rb"))["avstand"]
+    _avstpkl = pickle.load(open(HER / "work" / "avstand.pkl", "rb"))
+    avst = _avstpkl["avstand"]
+    # Befolkningstyngdepunktene fra 250 m-rutenettet, til etikettplassering
+    tyngde = {k: (v[0], v[1]) for k, v in _avstpkl["sentrum"].items()}
     reisetid = json.load(open(HER / "work" / "reisetid.json", encoding="utf-8"))["tider"]
 
     print("leser Kartverkets kommuneflater …", flush=True)
@@ -112,11 +115,24 @@ def main():
                 (i + 1 for i, t in enumerate(SONER) if tid is not None and tid <= t),
                 len(SONER) + 1)
             forenklet = dropp_sma(shapely.make_valid(g.simplify(tol)), s, minmm)
-            p = g.representative_point()
-            # Etiketten settes på den største delflaten, ikke på et punkt som
-            # kan havne på en holme langt fra kommunens tyngde
-            storst = max(shapely.get_parts(g), key=lambda q: q.area) if g.geom_type == "MultiPolygon" else g
-            pt = storst.representative_point()
+            # Etiketten settes der FOLK bor, ikke der arealet er størst.
+            # Stavanger er prøvesteinen: Rennesøy og Finnøy er 58 km² hver,
+            # bykjernen mindre, så «største delflate» satte bynavnet ute blant
+            # øyene. Befolkningstyngdepunktet fra 250 m-rutenettet peker på
+            # byen. Faller det i sjøen mellom øyene — som det gjør i et
+            # øyrike — brukes den delflaten som ligger nærmest det, og det er
+            # den folkerike.
+            pt = None
+            if k in tyngde:
+                tp = shapely.Point(*tyngde[k])
+                if g.contains(tp):
+                    pt = tp
+                else:
+                    deler = shapely.get_parts(g) if g.geom_type == "MultiPolygon" else [g]
+                    pt = min(deler, key=lambda q: q.distance(tp)).representative_point()
+            if pt is None:
+                storst = max(shapely.get_parts(g), key=lambda q: q.area) if g.geom_type == "MultiPolygon" else g
+                pt = storst.representative_point()
             kommuner.append({
                 "knr": k,
                 "navn": idx[k]["navn"],
